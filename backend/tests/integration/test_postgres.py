@@ -37,7 +37,7 @@ def test_migration_and_seed_are_explicit_idempotent_and_private(database):
     with TestClient(app_for(database)) as client:
         assert client.get("/api/v1/health").status_code == 503
         assert client.get(f"{PREFIX}/dashboard").status_code == 503
-        assert migrate(database) == 3
+        assert migrate(database) == 4
         assert migrate(database) == 0
         assert client.get("/api/v1/health").json()["database"] == "connected"
         assert client.get(f"{PREFIX}/dashboard").status_code == 503

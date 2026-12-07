@@ -1,18 +1,23 @@
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, UUID4
 
 from ..engine.models import CounterAction, MissingRecord, QueueConflict, ServiceAction
 from ..persistence.database import Database, StorageUnavailable
 from ..persistence.repository import postgres_engine
+from ..prediction.features import SCHEMA_VERSION, capture
+from ..prediction.model import PredictionService
 from ..simulator_schemas import ActionRequest, AssignedToken, CallRequest, CounterResponse, ServiceResponse, TokenResponse
 from .access import (
     Role, assigned_counters, change_assignment, change_membership, denied, initialize_profile, organization_access, require_counter,
 )
+from .analytics import Analytics, ReportingZone, analytics
 from .customer import CustomerDashboard, customer_dashboard
 from .identity import Identity, SupabaseVerifier, unauthenticated
 from .realtime import Inbox, StreamHub, inbox, mark_read
@@ -53,9 +58,11 @@ class OperatorCall(CallRequest):
     expected_token_id: UUID4 | None = None
 
 
-def protected_router(database: Database | None, verifier: SupabaseVerifier | None) -> APIRouter:
+def protected_router(
+    database: Database | None, verifier: SupabaseVerifier | None, predictions: PredictionService = PredictionService(),
+) -> APIRouter:
     router = APIRouter(prefix="/api/v1", tags=["Authenticated QueueLess"])
-    streams = StreamHub()
+    streams = StreamHub(predictions)
 
     def current_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> Identity:
         if credentials is None:
@@ -102,7 +109,13 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
     def customer(organization_id: UUID, user: User) -> CustomerDashboard:
         with organization_access(database, organization_id, user.id, {Role.CUSTOMER}) as (conn, org, _):
             with postgres_engine(conn, org) as engine:
-                return customer_dashboard(engine, org, user.id)
+                observed = conn.execute(
+                    """SELECT o.token_id, o.baseline_seconds, o.predicted_seconds FROM wait_observations o
+                       JOIN tokens t ON t.id=o.token_id WHERE t.organization_id=%s AND t.participant_id=%s""",
+                    (org.id, user.id),
+                )
+                return customer_dashboard(engine, org, user.id, predictions,
+                                          {row["token_id"]: row for row in observed})
 
     @router.get("/organizations/{organization_id}/services")
     def services(organization_id: UUID, user: User) -> list[ServiceResponse]:
@@ -123,7 +136,16 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
     def join(organization_id: UUID, service_id: UUID, user: User) -> TokenResponse:
         with organization_access(database, organization_id, user.id, {Role.CUSTOMER}) as (conn, org, _):
             with postgres_engine(conn, org) as engine:
-                return TokenResponse.from_view(engine.join(service_id, user.id))
+                features = capture(engine, service_id)
+                view = engine.join(service_id, user.id)
+                estimate, version = predictions.estimate(org.id, features)
+            conn.execute(
+                """INSERT INTO wait_observations
+                   (token_id,schema_version,features,baseline_seconds,predicted_seconds,model_version)
+                   VALUES (%s,%s,%s,%s,%s,%s)""",
+                (view.token.id, SCHEMA_VERSION, Jsonb(features.record()), features.baseline_seconds, estimate, version),
+            )
+            return TokenResponse.from_view(view)
 
     def customer_token(organization_id: UUID, token_id: UUID, user: Identity, cancel: bool) -> TokenResponse:
         with organization_access(database, organization_id, user.id, {Role.CUSTOMER}) as (conn, org, _):
@@ -189,6 +211,19 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
             require_counter(conn, organization_id, user.id, counter_id)
             with postgres_engine(conn, org) as engine:
                 return CounterResponse.from_counter(engine.change_counter(counter_id, action))
+
+    @router.get("/organizations/{organization_id}/analytics")
+    def organization_analytics(
+        organization_id: UUID, user: User, timezone: ReportingZone = "UTC",
+        days: Literal["1", "7", "30", "90"] = "7", start: date | None = None, end: date | None = None,
+        branch: UUID | None = None, service: UUID | None = None, counter: UUID | None = None,
+    ) -> Analytics:
+        with organization_access(database, organization_id, user.id, {Role.ADMIN}, read_only=True) as (conn, org, _):
+            metadata = None
+            if predictions.model and predictions.demo_organization == org.id:
+                details = predictions.model.metadata
+                metadata = {key: details[key] for key in ("version", "algorithm", "source", "trained_at", "counts", "test")}
+            return analytics(conn, org.id, timezone, int(days), start, end, branch, service, counter, metadata)
 
     @router.get("/organizations/{organization_id}/admin")
     def admin(organization_id: UUID, user: User) -> AdminWorkspace:

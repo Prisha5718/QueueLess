@@ -14,3 +14,4 @@ dist/
 playwright-report/
 test-results/
 screenshots/
+backend/model-artifacts/

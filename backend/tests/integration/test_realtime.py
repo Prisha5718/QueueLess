@@ -177,7 +177,7 @@ def test_migration_upgrade_and_bounded_inbox(database, monkeypatch, tmp_path):
     with database.transaction() as conn:
         initialize_profile(conn, user)
         change_membership(conn, catalog.organization, user, Role.CUSTOMER, True)
-    assert migrations.migrate(database) == 1
+    assert migrations.migrate(database) == 2
     assert migrations.migrate(database) == 0
     org = Organization(catalog.organization, "Willow Community Centre")
     for _ in range(11):

@@ -28,11 +28,13 @@ def initialize_profile(conn: Connection, subject: UUID) -> None:
 
 @contextmanager
 def organization_access(
-    database: Database | None, organization_id: UUID, subject: UUID, allowed: set[Role],
+    database: Database | None, organization_id: UUID, subject: UUID, allowed: set[Role], *, read_only: bool = False,
 ) -> Iterator[tuple[Connection, Organization, set[Role]]]:
     if database is None:
         raise StorageUnavailable("Protected queue operations require PostgreSQL.")
     with database.transaction() as conn:
+        if read_only:
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         # Check membership before taking the shared queue lock, then recheck after acquiring it.
         scope = (organization_id, subject)
         if not conn.execute(
@@ -41,7 +43,7 @@ def organization_access(
             raise MissingRecord("Organization not found.")
         organization = conn.execute(
             """SELECT id, name, description, active FROM organizations
-               WHERE id = %s AND active AND NOT is_demo FOR UPDATE""", (organization_id,),
+               WHERE id = %s AND active AND NOT is_demo""" + ("" if read_only else " FOR UPDATE"), (organization_id,),
         ).fetchone()
         roles = {Role(row["role"]) for row in conn.execute(
             "SELECT role FROM organization_memberships WHERE organization_id = %s AND user_id = %s", scope,

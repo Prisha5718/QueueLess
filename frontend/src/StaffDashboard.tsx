@@ -12,7 +12,7 @@ export type StaffRequest = <T>(path: string, method?: string, body?: object) => 
 export function StaffDashboard<T>({ role, children }: {
   role: StaffRole
   children: (data: T, busy: boolean, mutate: (action: (api: StaffRequest) => Promise<unknown>) => void,
-    profileId: string) => ReactNode
+    profileId: string, scope: { organization: string; token: string }) => ReactNode
 }) {
   const { session, loading, profile, error, retry } = useAuth()
   if (!loading && !session) return <Navigate to="/login" replace />
@@ -27,12 +27,12 @@ export function StaffDashboard<T>({ role, children }: {
     {profile && session && organizations.length > 0 &&
       <StaffOrganizations<T> key={profile.id + ':' + role} organizations={organizations} token={session.access_token}
         endpoint={role === 'operator' ? '/operator' : '/admin'}>
-        {(data, busy, mutate) => children(data, busy, mutate, profile.id)}
+        {(data, busy, mutate, organization) => children(data, busy, mutate, profile.id, { organization, token: session.access_token })}
       </StaffOrganizations>}
   </main>
 }
 
-type Render<T> = (data: T, busy: boolean, mutate: (action: (api: StaffRequest) => Promise<unknown>) => void) => ReactNode
+type Render<T> = (data: T, busy: boolean, mutate: (action: (api: StaffRequest) => Promise<unknown>) => void, organization: string) => ReactNode
 
 function StaffOrganizations<T>({ organizations, token, endpoint, children }: {
   organizations: { id: string; name: string }[]; token: string; endpoint: string; children: Render<T>
@@ -79,6 +79,6 @@ function StaffWorkspace<T>({ organization, token, endpoint, children }: {
     {data && children(data, busy, action => { void run(async signal => {
       await action(apiFor(signal))
       return 'Changes saved.'
-    }) })}
+    }) }, organization)}
   </>
 }

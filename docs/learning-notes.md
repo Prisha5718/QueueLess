@@ -40,3 +40,7 @@ Catalog updates share that lock. PostgreSQL links each dispatched token to its c
 ## Milestone 7 — Invalidation and durable notifications
 
 SSE lets the server say that an authorized view changed while REST still owns reads and writes. Reconnecting clients fetch the latest snapshot, which avoids a durable stream cursor. The notification inbox uses a different durability rule. It records a token event in the same PostgreSQL transaction and deduplicates it by token and event kind, so transaction failure and reconnect cannot create spurious alerts.
+
+## Milestone 8 — Cohorts and prediction evaluation
+
+A report grouped by arrival date follows the same set of tokens through their eventual outcomes. Splitting records by prediction time preserves the conditions available when a deployment would have made a forecast. Labels that arrive after a split boundary cannot inform the earlier fit. Ridge regression is a small model suited to a handful of operational features. Comparing it to the existing queue estimator exposed weak performance under congestion. Synthetic data demonstrates the pipeline and fallback. It cannot measure how the model will behave for real customers.
