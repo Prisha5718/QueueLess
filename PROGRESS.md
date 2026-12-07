@@ -79,3 +79,10 @@ Live multi-user RBAC and private counter assignment remain pending. These are co
 - All 41 backend tests passed on Python 3.11.9, including 12 disposable PostgreSQL integration tests. These covered customer role and token ownership, organization boundaries, queue restrictions, estimate and position changes, cancellation, and bounded history. Starlette emitted the existing HTTPX TestClient deprecation warning.
 - Chromium verified customer and demo flows at 390 px and 1440 px against the local API and disposable PostgreSQL with a simulated Auth provider. The checks exercised selection, closed queues, joining, refreshing, cancellation, history, role restrictions, and organization and account switching.
 - The dashboard uses manual refresh. Live customer dashboard verification, live multi-user RBAC and private counter assignment remain pending. No migration is required for Milestone 5.
+
+### Milestone 5 closure review
+
+- A conflicting join or cancellation now reloads authoritative queue and token state. An authorization denial clears the displayed snapshot and any prior success message.
+- All 42 backend tests passed, including 13 disposable PostgreSQL integration tests. The new regression test checks that an already-issued JWT loses customer snapshot, join, refresh and cancel access after membership revocation, even if its user still holds the administrator role. Ruff, compilation, TypeScript, the production build and Git whitespace checks passed. The existing Starlette TestClient deprecation warning remains.
+- Chromium at 390 px and 1440 px passed with simulated Auth and disposable PostgreSQL. The closure checks covered reload and session renewal, keyboard service selection and focus, cancellation conflict recovery, authorization failure and retry, organization and account switching, and both public demos.
+- The live Milestone 4 results above came from the owner. Hosted Milestone 5 verification, multi-user RBAC and private counter assignment remain deferred. Draft PR #5 awaits owner approval.

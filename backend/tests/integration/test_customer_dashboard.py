@@ -106,3 +106,29 @@ def test_customer_history_is_bounded_newest_first(database, identity_server):
         data = client.get(f"/api/v1/organizations/{catalog.organization}/customer", headers=headers(owner)).json()
     assert data["history_truncated"]
     assert [row["number"] for row in data["history"]] == [f"VA-{count:03}" for count in range(27, 2, -1)]
+
+
+def test_revoked_customer_membership_rejects_existing_session(database, identity_server):
+    app, headers = identity_server
+    catalog = fixture_catalog(database)
+    owner = uuid4()
+    with database.transaction() as conn:
+        initialize_profile(conn, owner)
+        change_membership(conn, catalog.organization, owner, Role.CUSTOMER, True)
+        change_membership(conn, catalog.organization, owner, Role.ADMIN, True)
+
+    authorization = headers(owner)
+    route = f"/api/v1/organizations/{catalog.organization}"
+    join = f"{route}/services/{catalog.main.service}/join"
+    with TestClient(app) as client:
+        issued = client.post(join, headers=authorization)
+        assert issued.status_code == 201
+        token = f"{route}/tokens/{issued.json()['id']}"
+
+        with database.transaction() as conn:
+            change_membership(conn, catalog.organization, owner, Role.CUSTOMER, False)
+
+        assert client.get(f"{route}/customer", headers=authorization).status_code == 403
+        assert client.get(token, headers=authorization).status_code == 403
+        assert client.post(f"{token}/cancel", headers=authorization).status_code == 403
+        assert client.post(join, headers=authorization).status_code == 403

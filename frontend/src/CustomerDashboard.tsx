@@ -98,6 +98,9 @@ function OrganizationQueues({ organization, accessToken }: { organization: Organ
     activeRequest.current = version
     inFlight.current = true
     setBusy(true)
+    setData(null)
+    setError('')
+    setNotice('')
     void customerApi(organization.id, accessToken).snapshot().then(
       result => { if (activeRequest.current === version) setData(result) },
       failure => { if (activeRequest.current === version) setError(failureMessage(failure)) },
@@ -118,15 +121,27 @@ function OrganizationQueues({ organization, accessToken }: { organization: Organ
     setError('')
     setNotice('')
     try {
-      const message = await action?.()
-      if (activeRequest.current !== version) return
-      if (message) setNotice(message)
+      let conflict = ''
+      try {
+        const message = await action?.()
+        if (activeRequest.current !== version) return
+        if (message) setNotice(message)
+      } catch (failure) {
+        if (!(failure instanceof ApiError) || failure.status !== 409) throw failure
+        if (activeRequest.current !== version) return
+        conflict = failureMessage(failure)
+        setData(null)
+      }
       const result = await api.snapshot()
-      if (activeRequest.current === version) setData(result)
+      if (activeRequest.current === version) {
+        setData(result)
+        setNotice(previous => conflict || previous)
+      }
     } catch (failure) {
       if (activeRequest.current !== version) return
       if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403 || failure.status === 404)) {
         setData(null)
+        setNotice('')
       }
       setError(failureMessage(failure))
     } finally {

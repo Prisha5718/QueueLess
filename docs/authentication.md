@@ -64,6 +64,10 @@ python -m app.db provision-admin --organization ORGANIZATION_UUID --user VERIFIE
 
 The project owner verified ES256/JWKS, email confirmation and redirect, restored sessions, login and logout, zero initial memberships, and the first private organization administrator on Windows ARM64. Live multi-user authorization and private counter assignment remain pending. Local tests cover those boundaries with disposable PostgreSQL and controlled Auth fixtures. See [PROGRESS](../PROGRESS.md) for the verification record.
 
+## Customer dashboard session behavior
+
+The dashboard reloads the verified profile and customer snapshot when Supabase renews the access token. Account changes, sign-out and organization switches discard the displayed snapshot. A 401, 403 or 404 from a customer operation clears the snapshot. The backend checks the current customer role on every protected request, including requests made with a JWT issued before membership was revoked.
+
 ## Verify the customer dashboard on Windows ARM64
 
 Milestone 5 does not require another hosted account or migration. Local test identities and a private catalog use the fixture in `backend/tests/integration/customer_catalog.py`, which checks for a disposable test schema. The existing owner-side Windows and Auth guides cover native libpq, TLS and ES256/JWKS configuration.

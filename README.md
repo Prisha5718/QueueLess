@@ -72,7 +72,7 @@ Use a single backend worker in memory mode. Wait times are estimates and may cha
 
 ## Customer dashboard
 
-Sign in and open **Customer** from your account, or visit `/account/customer`. An organization customer membership is required. Choose an organization, branch and service, then join, refresh or cancel your token. The dashboard separates active tokens from the latest 25 previous tokens. See the [customer verification procedure](docs/authentication.md#verify-the-customer-dashboard-on-windows-arm64).
+Sign in and open **Customer** from your account, or visit `/account/customer`. An organization customer membership is required. Choose an organization, branch and service, then join, refresh or cancel your token. The dashboard separates active tokens from the latest 25 previous tokens. Updates are manual, and the dashboard reloads queue and token state after a join or cancellation conflict. See the [customer verification procedure](docs/authentication.md#verify-the-customer-dashboard-on-windows-arm64).
 
 ## Accounts and organization access
 
