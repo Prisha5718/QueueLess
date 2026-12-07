@@ -87,6 +87,7 @@ export function useLive(organization: string, token: string, role: Role, refresh
       } catch {
         // A disconnected or unavailable stream is recovered below.
       } finally {
+        controller.abort()
         clearTimeout(heartbeat)
         if (!dead && !stopped && connection === controller) {
           if (!navigator.onLine) setState('Offline')
@@ -134,10 +135,10 @@ export function useLive(organization: string, token: string, role: Role, refresh
   return state
 }
 
-export function LiveStatus({ state, synced }: { state: Connection; synced: number | null }) {
+export function LiveStatus({ state, synced, stale }: { state: Connection; synced: number | null; stale: boolean }) {
   return <p className="live-status" role="status">
     <strong>{state}</strong>
     {synced !== null && <> · Synced <time dateTime={new Date(synced).toISOString()}>{new Date(synced).toLocaleTimeString()}</time></>}
-    {state !== 'Live' && <> · Updates may be delayed. Manual refresh is available.</>}
+    {(state !== 'Live' || stale) && <> · Updates may be delayed. Manual refresh is available.</>}
   </p>
 }

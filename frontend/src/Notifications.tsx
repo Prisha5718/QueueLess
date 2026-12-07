@@ -41,9 +41,8 @@ export function Notifications({ inbox, subject, busy, mark, error, calledTokens 
   const [permission, setPermission] = useState(browserPermission)
   const [enabled, setEnabled] = useState(() => localStorage.getItem(preference) === 'yes')
   const [permissionError, setPermissionError] = useState(false)
-  const announced = useRef(new Set<string>())
+  const observed = useRef<Set<string> | null>(null)
   const deliveries = useRef<AbortController | null>(null)
-  const baseline = useRef(Date.now())
   const panel = useId()
   const latest = inbox?.notifications.find(item => item.kind === 'called' && calledTokens.includes(item.token_id))
 
@@ -54,12 +53,13 @@ export function Notifications({ inbox, subject, busy, mark, error, calledTokens 
   }, [subject, enabled, permission])
 
   useEffect(() => {
-    if (!inbox || !enabled || permission !== 'granted') return
+    if (!inbox) return
+    const previous = observed.current
+    observed.current = new Set(inbox.notifications.map(item => item.id))
+    if (!previous || !enabled || permission !== 'granted' || !deliveries.current) return
     for (const item of inbox.notifications) {
-      if (item.read_at || new Date(item.created_at).getTime() < baseline.current || announced.current.has(item.id)) continue
-      if (deliveries.current) deliver(item, subject, deliveries.current.signal)
+      if (!item.read_at && !previous.has(item.id)) deliver(item, subject, deliveries.current.signal)
     }
-    announced.current = new Set(inbox.notifications.map(item => item.id))
   }, [enabled, inbox, permission, subject])
 
   async function enable() {
@@ -68,7 +68,6 @@ export function Notifications({ inbox, subject, busy, mark, error, calledTokens 
       const result = await Notification.requestPermission()
       setPermission(result)
       if (result === 'granted') {
-        baseline.current = Date.now()
         localStorage.setItem(preference, 'yes')
         setEnabled(true)
       }

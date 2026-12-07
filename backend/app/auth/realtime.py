@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+from collections.abc import AsyncGenerator, Callable
 from datetime import datetime
 from time import time
 from uuid import UUID
@@ -7,8 +8,9 @@ from uuid import UUID
 from anyio import CapacityLimiter, to_thread
 from fastapi import HTTPException
 from pydantic import BaseModel
-from starlette.background import BackgroundTask
+from starlette.requests import ClientDisconnect
 from starlette.responses import StreamingResponse
+from starlette.types import Message, Receive, Scope, Send
 
 from ..engine.models import MissingRecord, Organization
 from ..engine.service import QueueEngine
@@ -23,6 +25,7 @@ INTERVAL_SECONDS = 3
 STREAM_LIMIT = 32
 SUBJECT_LIMIT = 4
 INBOX_LIMIT = 30
+SEND_TIMEOUT_SECONDS = 15
 
 
 class Notification(BaseModel):
@@ -110,6 +113,28 @@ def observe(database: Database, org: UUID, user: UUID, role: Role, previous: tup
         return stamp, digest
 
 
+class WorkspaceStream(StreamingResponse):
+    def __init__(self, events: AsyncGenerator[str, None], release: Callable[[], None]):
+        super().__init__(events, media_type="text/event-stream", headers={
+            "Cache-Control": "no-store", "X-Accel-Buffering": "no",
+        })
+        self.events = events
+        self.release = release
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def bounded_send(message: Message) -> None:
+            await asyncio.wait_for(send(message), timeout=SEND_TIMEOUT_SECONDS)
+
+        try:
+            await super().__call__(scope, receive, bounded_send)
+        except (ClientDisconnect, TimeoutError):
+            # A disconnected or stalled client cannot keep an admission slot.
+            pass
+        finally:
+            self.release()
+            await self.events.aclose()
+
+
 class StreamHub:
     """Bounded short reads of committed state. No persistent database session per stream."""
 
@@ -169,6 +194,4 @@ class StreamHub:
             finally:
                 release()
 
-        return StreamingResponse(events(), media_type="text/event-stream", headers={
-            "Cache-Control": "no-store", "X-Accel-Buffering": "no",
-        }, background=BackgroundTask(release))
+        return WorkspaceStream(events(), release)

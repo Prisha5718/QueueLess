@@ -192,3 +192,50 @@ def test_migration_upgrade_and_bounded_inbox(database, monkeypatch, tmp_path):
     assert len(inbox.notifications) == 30
     realtime.mark_read(database, org.id, user, None)
     assert realtime.inbox(database, org.id, user).unread == 0
+
+
+def test_stream_admission_released_on_send_failures_and_database_outage(database, scenario, monkeypatch):
+    _, _, catalog, customers, _ = scenario
+
+    monkeypatch.setattr(realtime, "SEND_TIMEOUT_SECONDS", 0.03)
+    monkeypatch.setattr(realtime, "INTERVAL_SECONDS", 0.03)
+
+    async def exercise():
+        hub = realtime.StreamHub()
+        identity = Identity(customers[0], int(time()) + 30)
+        scope = {"type": "http", "asgi": {"spec_version": "2.4"}}
+
+        async def receive():
+            await asyncio.Event().wait()
+
+        async def broken_send(message):
+            raise OSError("Client disconnected before receiving the headers")
+
+        response = await hub.open(database, catalog.organization, identity, Role.CUSTOMER)
+        await response(scope, receive, broken_send)
+        assert not hub.slots
+
+        async def stalled_send(message):
+            if message["type"] == "http.response.body":
+                await asyncio.Event().wait()
+
+        response = await hub.open(database, catalog.organization, identity, Role.CUSTOMER)
+        await response(scope, receive, stalled_send)
+        assert not hub.slots
+
+        def unavailable(*args):
+            raise realtime.StorageUnavailable("Fixture database offline.")
+
+        response = await hub.open(database, catalog.organization, identity, Role.CUSTOMER)
+        stream = response.body_iterator
+        assert "ready" in await anext(stream)
+        with monkeypatch.context() as patch:
+            patch.setattr(realtime, "observe", unavailable)
+            with pytest.raises(StopAsyncIteration):
+                await anext(stream)
+            assert not hub.slots
+            with pytest.raises(realtime.StorageUnavailable):
+                await hub.open(database, catalog.organization, identity, Role.CUSTOMER)
+            assert not hub.slots
+
+    asyncio.run(asyncio.wait_for(exercise(), 8))

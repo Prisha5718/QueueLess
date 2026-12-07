@@ -63,7 +63,7 @@ function StaffWorkspace<T>({ organization, token, endpoint, children }: {
   }
 
   const role = endpoint === '/admin' ? 'organization_admin' : 'operator'
-  const { data, busy, notice, error, synced, connection, run } = useWorkspace<T>(
+  const { data, busy, notice, error, synced, stale, connection, run } = useWorkspace<T>(
     organization, token, role, signal => apiFor(signal)<T>(endpoint),
   )
 
@@ -74,7 +74,7 @@ function StaffWorkspace<T>({ organization, token, endpoint, children }: {
       </button>
       <span role="status">{busy ? 'Updating workspace…' : notice}</span>
     </div>
-    <LiveStatus state={connection} synced={synced} />
+    <LiveStatus state={connection} synced={synced} stale={stale} />
     {error && <p role="alert" className="staff-error">{error}</p>}
     {data && children(data, busy, action => { void run(async signal => {
       await action(apiFor(signal))

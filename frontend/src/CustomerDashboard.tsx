@@ -94,7 +94,7 @@ function OrganizationQueues({ organization, accessToken, subject }: {
     }
     return { data, inbox }
   })
-  const { busy, notice, error, synced, connection, run } = workspace
+  const { busy, notice, error, synced, stale, connection, run } = workspace
   const data = workspace.data?.data
 
   return <div className="customer-workspace">
@@ -104,7 +104,7 @@ function OrganizationQueues({ organization, accessToken, subject }: {
       </button>
       <p role="status">{busy ? 'Updating your queues and tokens…' : notice}</p>
     </div>
-    <LiveStatus state={connection} synced={synced} />
+    <LiveStatus state={connection} synced={synced} stale={stale} />
     {data && <Notifications inbox={workspace.data?.inbox ?? null} subject={subject} busy={busy}
       calledTokens={data.active_tokens.filter(item => item.status === 'called').map(item => item.id)}
       error={!workspace.data?.inbox} mark={id => { void run(signal => api(signal).mark(id)) }} />}

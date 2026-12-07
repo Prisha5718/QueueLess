@@ -12,7 +12,13 @@ export function useWorkspace<T>(organization: string, token: string, role: Role,
   const [synced, setSynced] = useState<number | null>(null)
   const active = useRef<{ controller: AbortController; interactive: boolean } | null>(null)
   const pending = useRef(false)
-  const stale = useRef(false)
+  const [stale, setStale] = useState(false)
+  const staleSnapshot = useRef(false)
+
+  function setSnapshotStale(value: boolean) {
+    staleSnapshot.current = value
+    setStale(value)
+  }
   const mounted = useRef(false)
 
   function clear() {
@@ -23,6 +29,7 @@ export function useWorkspace<T>(organization: string, token: string, role: Role,
     setData(null)
     setNotice('')
     setSynced(null)
+    setSnapshotStale(false)
     setError('Your access could not be verified. Refresh or return to your account.')
   }
 
@@ -55,13 +62,13 @@ export function useWorkspace<T>(organization: string, token: string, role: Role,
         }
       }
       if (signal.aborted) return
+      if (message) setNotice(message)
       const next = await read(signal)
       if (signal.aborted) return
       setData(next)
       setSynced(Date.now())
-      if (!background || stale.current) setError(actionError)
-      stale.current = false
-      if (message) setNotice(message)
+      if (!background || staleSnapshot.current) setError(actionError)
+      setSnapshotStale(false)
     } catch (failure) {
       if (signal.aborted) return
       const forbidden = failure instanceof ApiError && [401, 403, 404].includes(failure.status)
@@ -70,7 +77,7 @@ export function useWorkspace<T>(organization: string, token: string, role: Role,
         setNotice('')
         setSynced(null)
       }
-      stale.current = true
+      setSnapshotStale(true)
       setError(failure instanceof ApiError ? failure.message : 'The workspace could not be refreshed. Please retry.')
     } finally {
       if (!signal.aborted) {
@@ -84,11 +91,12 @@ export function useWorkspace<T>(organization: string, token: string, role: Role,
     }
   }
 
-  const connection = useLive(organization, token, role, () => void run(undefined, true), clear, () => stale.current)
+  const connection = useLive(organization, token, role, () => void run(undefined, true), clear, () => staleSnapshot.current)
   useEffect(() => {
     mounted.current = true
     setData(null)
     setSynced(null)
+    setSnapshotStale(false)
     void run()
     return () => {
       mounted.current = false
@@ -98,5 +106,5 @@ export function useWorkspace<T>(organization: string, token: string, role: Role,
     }
   }, [organization, token, role])
 
-  return { data, busy, notice, error, synced, connection, run }
+  return { data, busy, notice, error, synced, stale, connection, run }
 }
