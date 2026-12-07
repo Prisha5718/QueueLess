@@ -120,3 +120,7 @@ Milestone 3 merged through PR #3. Milestone 4 has passed local closure checks an
 ### Private operator and administration workspaces
 
 Use **Operator** or **Organization admin** from **My account**. Operators need an active counter assignment. Administrators can configure branches, services, and counters and manage scoped customer and operator memberships. Share a profile UUID directly with the intended administrator to request membership. Staff workspaces use manual refresh. See the [staff API](docs/api.md#operator-and-administrator-workspaces) and [owner verification procedure](docs/authentication.md#future-owner-verification-on-windows-arm64).
+
+### Live queue updates and notifications
+
+Private dashboards update automatically over authenticated SSE and retain manual refresh. Customers can open their notification inbox, persist read status, and opt into browser alerts. Apply migration 0003 only to an approved database before running this version with PostgreSQL. See the [real-time guide](docs/realtime.md).

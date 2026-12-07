@@ -17,6 +17,7 @@ def unauthenticated() -> HTTPException:
 @dataclass(frozen=True)
 class Identity:
     id: UUID
+    expires_at: int | None = None
 
 
 def is_publishable(key: str) -> bool:
@@ -72,7 +73,7 @@ class SupabaseVerifier:
             subject = UUID(claims["sub"])
             if not subject.int:
                 raise unauthenticated()
-            return Identity(subject)
+            return Identity(subject, int(claims["exp"]))
         except PyJWKClientConnectionError:
             raise StorageUnavailable("Identity verification is temporarily unavailable.") from None
         except (jwt.PyJWTError, ValueError, TypeError, OverflowError, AttributeError):

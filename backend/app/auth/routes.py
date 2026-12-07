@@ -2,6 +2,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, UUID4
 
@@ -14,6 +15,7 @@ from .access import (
 )
 from .customer import CustomerDashboard, customer_dashboard
 from .identity import Identity, SupabaseVerifier, unauthenticated
+from .realtime import Inbox, StreamHub, inbox, mark_read
 
 from .workspaces import (
     AdminWorkspace, BranchInput, CounterInput, Member, OperatorWorkspace, ServiceInput,
@@ -53,6 +55,7 @@ class OperatorCall(CallRequest):
 
 def protected_router(database: Database | None, verifier: SupabaseVerifier | None) -> APIRouter:
     router = APIRouter(prefix="/api/v1", tags=["Authenticated QueueLess"])
+    streams = StreamHub()
 
     def current_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> Identity:
         if credentials is None:
@@ -76,6 +79,24 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
                 (user.id,),
             )
             return Profile(id=user.id, memberships=[Memberships(**row) for row in memberships])
+
+    @router.get("/organizations/{organization_id}/events/{role}", response_class=StreamingResponse)
+    async def events(organization_id: UUID, role: Role, user: User) -> StreamingResponse:
+        return await streams.open(database, organization_id, user, role)
+
+    @router.get("/organizations/{organization_id}/notifications")
+    def notifications(organization_id: UUID, user: User) -> Inbox:
+        return inbox(database, organization_id, user.id)
+
+    @router.put("/organizations/{organization_id}/notifications/read-all", status_code=204)
+    def read_all(organization_id: UUID, user: User) -> Response:
+        mark_read(database, organization_id, user.id, None)
+        return Response(status_code=204)
+
+    @router.put("/organizations/{organization_id}/notifications/{identifier}/read", status_code=204)
+    def read_notification(organization_id: UUID, identifier: UUID, user: User) -> Response:
+        mark_read(database, organization_id, user.id, identifier)
+        return Response(status_code=204)
 
     @router.get("/organizations/{organization_id}/customer")
     def customer(organization_id: UUID, user: User) -> CustomerDashboard:

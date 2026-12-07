@@ -1,6 +1,6 @@
 # QueueLess development roadmap
 
-Milestones 0 through 6 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
+Milestones 0 through 7 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
 
 | Milestone and objective | Prerequisites | Scope and deliverables | Technologies | Acceptance and verification | Non-goals |
 | --- | --- | --- | --- | --- | --- |
@@ -11,11 +11,8 @@ Milestones 0 through 6 are the current approved scope. Each later milestone requ
 | 4 · Add identity and access control | 3 and configured Supabase Auth | Registration, login/logout, profiles, token verification, role permissions and isolation | Supabase Auth, FastAPI security, React Router | Owner verified live ES256 Auth and administrator bootstrap. Automated RBAC and isolation passed. Live multi-user and private counter assignment checks are deferred | Business onboarding UI |
 | 5 · Deliver the customer dashboard | 4 | Membership-scoped organizations, branch and service selection, queue information, joining, cancellation, active tokens and bounded history | React, REST, PostgreSQL | Verify customer ownership and organization boundaries and smoke-test the full private flow with local Auth fixtures | Hosted RBAC verification, operator and admin dashboards, WebSockets and QR |
 | 6 · Deliver operator and administrator dashboards | 5 and approval | Assigned counter operations, private catalog, scoped membership and assignments, basic operational counts | FastAPI, React, PostgreSQL | Verify multi-role workflow and concurrent dispatch with disposable PostgreSQL and simulated Auth | Hosted onboarding, advanced analytics, QR, and live updates |
-| 7 · Extend queue workflows | 6 and approval | Remaining check-in and walk-in workflows | FastAPI, React, PostgreSQL | Verify lifecycle and assigned access | Prediction and reporting |
-| 8 · Stream live queue updates | 7 | Authorized WebSockets, notifications, reconnect and state resync | FastAPI WebSockets, React | Test reconnection, scoped channel access and stale state recovery | Paid SMS or external brokers |
-| 9 · Add QR and operational analytics | 7 and 8 | Expiring signed QR verification and business reporting dashboards | Python, PostgreSQL, React | Verify expiration and replay handling, and reconcile aggregates against fixture data | ML or tracking beyond operational needs |
-| 10 · Improve wait estimation | 7 and sufficient history | Service averages and min-heap simulation for counter availability | Python, heapq, PostgreSQL | Measure error against baseline, verify fallback with sparse history | ML training |
-| 11 · Harden the application | 3 through 10 | Integration, concurrency, permission, end-to-end, accessibility and security review | Pytest, browser tests, PostgreSQL | Confirm critical journeys, tenant isolation and documented reliability limits | Public rollout |
-| 12 · Prepare deployment | 11 and release approval | Evaluate Vercel and Render, document secrets and environments, add CI if suitable | Vercel, Render, Supabase, GitHub Actions | Validate staging configuration, builds and smoke tests before any launch | Public deployment before authorization |
-| 13 · Evaluate optional machine learning | 10, sufficient representative data and approval | Train and evaluate a wait-time predictor with a rule-based fallback | Python, Scikit-learn | Compare held-out performance with the existing baseline. Adopt only if justified | Collecting sensitive or unnecessary input data |
-| 14 · Run a small pilot and build portfolio material | 12, pilot consent and approval | Collect feedback, measure outcomes and prepare docs, visuals and resume bullets | Deployment stack, documentation and analytics | Validate metrics and publish only approved materials | Fabricated traction or claims |
+| 7 · Real-Time Updates and Smart Notifications | 6 and approval | Scoped SSE, resynchronization, durable inbox and optional browser alerts | FastAPI, React, PostgreSQL | Verify multi-role updates, ownership, deduplication and reconnect recovery | Hosted rollout, background push, QR and prediction |
+| 8 · Analytics and Intelligent Wait Prediction | 7 and approval | Operational reporting and evaluated wait estimates | PostgreSQL, FastAPI, React | Compare estimates against a baseline and reconcile reports with observed outcomes | Hosted rollout |
+| 9 · Final Testing, Deployment and Portfolio Preparation | 8 and approval | Readiness review, approved deployment and portfolio evidence | Pytest, Chromium, deployment tooling | Verify staging, security and the approved release workflow | Optional QR features |
+
+QR generation, scanning and entry are optional future enhancements outside the required roadmap.

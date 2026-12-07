@@ -10,6 +10,7 @@ from ..engine.models import Branch, Counter, CounterStatus, Organization, QueueE
 from ..engine.service import TERMINAL, QueueEngine
 from ..engine.storage import MemoryStore
 from .database import Database, StorageUnavailable
+from .notifications import record_changes
 
 
 class QueueRepository:
@@ -45,6 +46,7 @@ def postgres_engine(conn: Connection, organization: Organization) -> Iterator[Qu
     now = conn.execute("SELECT clock_timestamp() AS now").fetchone()["now"]
     yield QueueEngine(store, clock=lambda: now)
     save_changes(conn, store, tokens, counters, sessions)
+    record_changes(conn, store, tokens)
     for event in store.events:
         if event.id not in event_ids:
             conn.execute(

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { ApiError, request } from './api'
+import { request } from './api'
+import { LiveStatus } from './live'
+import { useWorkspace } from './useWorkspace'
 import { useAuth } from './Auth'
 import './staff.css'
 
@@ -52,13 +54,6 @@ function StaffOrganizations<T>({ organizations, token, endpoint, children }: {
 function StaffWorkspace<T>({ organization, token, endpoint, children }: {
   organization: string; token: string; endpoint: string; children: Render<T>
 }) {
-  const [data, setData] = useState<T | null>(null)
-  const [busy, setBusy] = useState(true)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const current = useRef<AbortController | null>(null)
-  const pending = useRef(false)
-
   function apiFor(signal: AbortSignal): StaffRequest {
     return (path, method = 'GET', body) => request('/organizations/' + encodeURIComponent(organization) + path, {
       method, signal, cache: 'no-store',
@@ -67,58 +62,23 @@ function StaffWorkspace<T>({ organization, token, endpoint, children }: {
     })
   }
 
-  async function run(controller: AbortController, action?: (api: StaffRequest) => Promise<unknown>) {
-    if (pending.current || controller.signal.aborted) return
-    pending.current = true
-    setBusy(true)
-    setNotice('')
-    setError('')
-    const api = apiFor(controller.signal)
-    let actionError = ''
-    try {
-      if (action) {
-        try { await action(api) }
-        catch (failure) {
-          if (!(failure instanceof ApiError) || ![404, 409, 422].includes(failure.status)) throw failure
-          actionError = failure.message
-        }
-      }
-      if (controller.signal.aborted) return
-      const next = await api<T>(endpoint)
-      if (controller.signal.aborted) return
-      setData(next)
-      setError(actionError)
-      if (action && !actionError) setNotice('Changes saved.')
-    } catch (failure) {
-      if (!controller.signal.aborted) {
-        setData(null)
-        setError(failure instanceof ApiError ? failure.message : 'The workspace could not be loaded. Retry to check the current state.')
-      }
-    } finally {
-      if (!controller.signal.aborted) {
-        pending.current = false
-        setBusy(false)
-      }
-    }
-  }
-
-  useEffect(() => {
-    const controller = new AbortController()
-    current.current = controller
-    pending.current = false
-    setData(null)
-    void run(controller)
-    return () => controller.abort()
-  }, [organization, token, endpoint])
+  const role = endpoint === '/admin' ? 'organization_admin' : 'operator'
+  const { data, busy, notice, error, synced, stale, connection, run } = useWorkspace<T>(
+    organization, token, role, signal => apiFor(signal)<T>(endpoint),
+  )
 
   return <>
     <div className="staff-toolbar">
-      <button className="button outline" disabled={busy} onClick={() => current.current && void run(current.current)}>
+      <button className="button outline" disabled={busy} onClick={() => void run()}>
         Refresh workspace
       </button>
       <span role="status">{busy ? 'Updating workspace…' : notice}</span>
     </div>
+    <LiveStatus state={connection} synced={synced} stale={stale} />
     {error && <p role="alert" className="staff-error">{error}</p>}
-    {data && children(data, busy, action => { if (current.current) void run(current.current, action) })}
+    {data && children(data, busy, action => { void run(async signal => {
+      await action(apiFor(signal))
+      return 'Changes saved.'
+    }) })}
   </>
 }

@@ -464,9 +464,9 @@ Calculate approximate waiting times based on current queue state and historical 
 
 Manage queue confirmations, approaching-turn notifications, customer calls, delays and cancellations.
 
-### QR check-in module
+### Optional QR check-in
 
-Provide secure, expiring, single-use check-in credentials in a later milestone.
+QR check-in is outside the required QueueLess roadmap.
 
 ### Analytics module
 
@@ -1008,9 +1008,9 @@ Do not require customers to enable notifications to use the application.
 
 Clearly explain that in-app notifications alone may not reach users when the website is closed.
 
-## 27. QR check-in
+## 27. Optional QR check-in
 
-Introduce QR check-in after the basic queue lifecycle works.
+QR-based entry and check-in are optional future enhancements outside Milestones 7–9. The core workflow uses its existing digital tokens.
 
 The QR code should represent a secure, limited-purpose check-in credential.
 
@@ -1440,7 +1440,6 @@ Requirements include:
 - Safe error responses.
 - Rate limiting where justified.
 - Audit logging.
-- Secure QR verification.
 - Data minimization.
 
 Never commit actual credentials.
@@ -1472,9 +1471,6 @@ Eventually address:
 - Counter becoming unavailable.
 - No eligible counter being available.
 - Invalid token transitions.
-- Invalid QR credentials.
-- Expired QR credentials.
-- Reused QR credentials.
 - Notification failures.
 - Network disconnection.
 - Backend restart.
