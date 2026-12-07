@@ -5,15 +5,20 @@ from fastapi import APIRouter, Depends, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, UUID4
 
-from ..engine.models import MissingRecord, ServiceAction
+from ..engine.models import CounterAction, MissingRecord, QueueConflict, ServiceAction
 from ..persistence.database import Database, StorageUnavailable
 from ..persistence.repository import postgres_engine
 from ..simulator_schemas import ActionRequest, AssignedToken, CallRequest, CounterResponse, ServiceResponse, TokenResponse
 from .access import (
-    Role, change_assignment, change_membership, denied, initialize_profile, organization_access, require_counter,
+    Role, assigned_counters, change_assignment, change_membership, denied, initialize_profile, organization_access, require_counter,
 )
 from .customer import CustomerDashboard, customer_dashboard
 from .identity import Identity, SupabaseVerifier, unauthenticated
+
+from .workspaces import (
+    AdminWorkspace, BranchInput, CounterInput, Member, OperatorWorkspace, ServiceInput,
+    admin_workspace, operator_workspace, organization_members, save_branch, save_counter, save_service,
+)
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -21,11 +26,6 @@ bearer = HTTPBearer(auto_error=False)
 class Memberships(BaseModel):
     id: UUID
     name: str
-    roles: list[Role]
-
-
-class Member(BaseModel):
-    user_id: UUID
     roles: list[Role]
 
 
@@ -45,6 +45,10 @@ class AssignmentChange(BaseModel):
     branch_id: UUID
     counter_id: UUID
     enabled: bool
+
+
+class OperatorCall(CallRequest):
+    expected_token_id: UUID4 | None = None
 
 
 def protected_router(database: Database | None, verifier: SupabaseVerifier | None) -> APIRouter:
@@ -122,28 +126,27 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
     @router.get("/organizations/{organization_id}/counters")
     def counters(organization_id: UUID, user: User) -> list[CounterResponse]:
         with organization_access(database, organization_id, user.id, {Role.OPERATOR}) as (conn, org, _):
-            assigned = conn.execute(
-                """SELECT a.counter_id FROM operator_assignments a JOIN branches b ON b.id = a.branch_id
-                   WHERE a.organization_id = %s AND a.user_id = %s AND b.active ORDER BY a.counter_id""",
-                (organization_id, user.id),
-            ).fetchall()
+            assigned = assigned_counters(conn, organization_id, user.id)
             with postgres_engine(conn, org) as engine:
-                return [CounterResponse.from_counter(*engine.counter(row["counter_id"])) for row in assigned]
+                return [CounterResponse.from_counter(*engine.counter(identifier)) for identifier in assigned]
 
     @router.post("/organizations/{organization_id}/counters/{counter_id}/call-next")
-    def call(organization_id: UUID, counter_id: UUID, request: CallRequest, user: User) -> AssignedToken | None:
+    def call(organization_id: UUID, counter_id: UUID, request: OperatorCall, user: User) -> AssignedToken | None:
         with organization_access(database, organization_id, user.id, {Role.OPERATOR}) as (conn, org, _):
             require_counter(conn, organization_id, user.id, counter_id)
             with postgres_engine(conn, org) as engine:
                 counter, _ = engine.counter(counter_id)
                 if request.service_id not in counter.service_ids:
                     raise denied()
+                waiting = engine.store.waiting[request.service_id]
+                if request.expected_token_id is not None and (not waiting or waiting[0] != request.expected_token_id):
+                    raise QueueConflict("The next token changed. Refresh before calling again.")
                 called = engine.call_next(counter_id, request.service_id)
                 return AssignedToken.model_validate(called.token) if called else None
 
     @router.post("/organizations/{organization_id}/counters/{counter_id}/service/{action}")
     def serve(
-        organization_id: UUID, counter_id: UUID, action: Literal["start", "complete"],
+        organization_id: UUID, counter_id: UUID, action: ServiceAction,
         request: ActionRequest, user: User,
     ) -> AssignedToken:
         with organization_access(database, organization_id, user.id, {Role.OPERATOR}) as (conn, org, _):
@@ -152,18 +155,54 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
                 counter, _ = engine.counter(counter_id)
                 if counter.token_id != request.token_id:
                     raise MissingRecord("Assigned token not found.")
-                view = engine.serve(counter_id, request.token_id, ServiceAction(action))
+                view = engine.serve(counter_id, request.token_id, action)
                 return AssignedToken.model_validate(view.token)
+
+    @router.get("/organizations/{organization_id}/operator")
+    def operator(organization_id: UUID, user: User) -> OperatorWorkspace:
+        with organization_access(database, organization_id, user.id, {Role.OPERATOR}) as (conn, org, _):
+            assigned = assigned_counters(conn, organization_id, user.id)
+            with postgres_engine(conn, org) as engine:
+                return operator_workspace(engine, assigned)
+
+    @router.post("/organizations/{organization_id}/counters/{counter_id}/availability/{action}")
+    def availability(organization_id: UUID, counter_id: UUID, action: CounterAction, user: User) -> CounterResponse:
+        with organization_access(database, organization_id, user.id, {Role.OPERATOR}) as (conn, org, _):
+            require_counter(conn, organization_id, user.id, counter_id)
+            with postgres_engine(conn, org) as engine:
+                return CounterResponse.from_counter(engine.change_counter(counter_id, action))
+
+    @router.get("/organizations/{organization_id}/admin")
+    def admin(organization_id: UUID, user: User) -> AdminWorkspace:
+        with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, _):
+            with postgres_engine(conn, org) as engine:
+                return admin_workspace(conn, org, engine)
+
+    @router.post("/organizations/{organization_id}/admin/branches", status_code=201)
+    @router.put("/organizations/{organization_id}/admin/branches/{identifier}")
+    def branch(organization_id: UUID, request: BranchInput, user: User, identifier: UUID | None = None) -> UUID:
+        with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, _):
+            with postgres_engine(conn, org) as engine:
+                return save_branch(conn, engine, org.id, request, identifier)
+
+    @router.post("/organizations/{organization_id}/admin/services", status_code=201)
+    @router.put("/organizations/{organization_id}/admin/services/{identifier}")
+    def service(organization_id: UUID, request: ServiceInput, user: User, identifier: UUID | None = None) -> UUID:
+        with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, _):
+            with postgres_engine(conn, org) as engine:
+                return save_service(conn, engine, request, identifier)
+
+    @router.post("/organizations/{organization_id}/admin/counters", status_code=201)
+    @router.put("/organizations/{organization_id}/admin/counters/{identifier}")
+    def counter(organization_id: UUID, request: CounterInput, user: User, identifier: UUID | None = None) -> UUID:
+        with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, _):
+            with postgres_engine(conn, org) as engine:
+                return save_counter(conn, engine, request, identifier)
 
     @router.get("/organizations/{organization_id}/members")
     def members(organization_id: UUID, user: User) -> list[Member]:
         with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, _, _):
-            rows = conn.execute(
-                """SELECT user_id, array_agg(role ORDER BY role) AS roles
-                   FROM organization_memberships WHERE organization_id = %s GROUP BY user_id ORDER BY user_id""",
-                (organization_id,),
-            ).fetchall()
-            return [Member(**row) for row in rows]
+            return organization_members(conn, organization_id)
 
     @router.put("/organizations/{organization_id}/members/{user_id}", status_code=204)
     def membership(organization_id: UUID, user_id: UUID, request: MembershipChange, user: User) -> Response:
@@ -171,7 +210,7 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
             if user_id == user.id:
                 raise denied()
             change_membership(conn, organization_id, user_id, Role(request.role), request.enabled)
-        return Response(status_code=204)
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
     @router.put("/organizations/{organization_id}/operators/{user_id}/assignments", status_code=204)
     def assignment(organization_id: UUID, user_id: UUID, request: AssignmentChange, user: User) -> Response:
@@ -179,6 +218,6 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
             if user_id == user.id:
                 raise denied()
             change_assignment(conn, organization_id, user_id, request.branch_id, request.counter_id, request.enabled)
-        return Response(status_code=204)
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
     return router

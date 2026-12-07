@@ -30,3 +30,9 @@ Domain diagrams, a worked heap example and complexity details are in [Core queue
 The customer screen reads a single organization snapshot so the catalog, waiting counts and token cards describe the same transaction. The backend derives identity from the Bearer token and includes only that subject's token records. Estimates reuse the queue engine's calculation with the number of people already waiting when previewing a new join. The active feed includes waiting, called and in-service tokens. Completed, cancelled and no-show tokens move to a newest-first history with a 25-record response limit.
 
 The repository still loads organization history to recreate the engine, so the response limit does not bound the underlying database work. Index-backed pagination and targeted reads can follow when real usage calls for them.
+
+## Milestone 6 — Staff commands and configuration
+
+The operator snapshot shows the first five eligible waiting tokens. Sending the observed FIFO head with call-next gives the server a precondition it can recheck under the organization lock. A concurrent request either sees the same head and dispatches it, or observes the changed head and refreshes. Start, complete and no-show validate the assigned token in the same transaction.
+
+Catalog updates share that lock. PostgreSQL links each dispatched token to its counter-service relationship, so removing a used relationship would damage history. Keep that link and manage availability through queue acceptance and counter state. Admin and operator metrics show all-time terminal counts plus current queue and availability counts. The repository still rebuilds organization state for each request, so bounded FIFO previews limit the response size while underlying work grows with organization history.

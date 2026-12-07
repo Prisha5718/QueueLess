@@ -1,0 +1,36 @@
+.staff-page { padding-block: 2rem 4rem; }
+.staff-page h1 { margin-block: .8rem 1.4rem; font-size: clamp(2rem, 5vw, 3.4rem); }
+.staff-page h2 { margin: 0; font-size: 1.28rem; }
+.staff-page h3 { display: flex; align-items: center; gap: .45rem; margin-top: 1rem; }
+.staff-toolbar, .staff-selectors, .staff-actions, .staff-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.staff-toolbar { margin-block: 1rem; }
+.staff-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.staff-card { min-width: 0; padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid #cbdbe1; background: #fff; border-radius: 1rem; }
+.staff-overview, .staff-current { border-top: 3px solid #087c75; }
+.staff-field { display: grid; gap: .35rem; font-weight: 600; min-width: 0; }
+.staff-org { max-width: 25rem; }
+.staff-field input, .staff-field select, .staff-field textarea {
+  width: 100%; min-width: 0; min-height: 2.75rem; border: 1px solid #809ba6; border-radius: .55rem;
+  padding: .45rem .65rem; background: #fff; color: #142838;
+}
+.staff-selectors > label { flex: 1 1 12rem; }
+.staff-card > .staff-field, .staff-form { margin-top: .9rem; }
+.staff-form { min-width: 0; display: grid; gap: .75rem; }
+.staff-form .button { justify-self: start; }
+.staff-check { display: flex; align-items: center; gap: .55rem; min-height: 2rem; }
+.staff-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .55rem; margin-top: 1rem; }
+.staff-metrics div, .staff-empty, .staff-token { background: #eef6f6; padding: .8rem; border-radius: .6rem; }
+.staff-metrics dt { font-size: .89rem; }
+.staff-metrics dd { font-size: 1.6rem; font-weight: 700; }
+.staff-upcoming { display: flex; gap: .5rem; flex-wrap: wrap; list-style: none; padding: 0; }
+.staff-upcoming li, .staff-chip { padding: .3rem .55rem; background: #e6f2f1; color: #184943; border-radius: .45rem; }
+.staff-records { list-style: none; padding: 0; margin-top: 1rem; }
+.staff-records li { display: grid; gap: .35rem; padding-block: .65rem; border-top: 1px solid #d6e3e7; }
+.staff-records button { justify-self: start; }
+.staff-chip button { text-decoration: underline; padding-inline: .4rem; }
+.staff-records code, .profile-id { overflow-wrap: anywhere; }
+.staff-token { display: grid; justify-items: start; gap: .55rem; margin-block: .6rem; }
+.staff-token strong { font-size: 2.4rem; }
+.staff-error { color: #9b2923; }
+.staff-page :focus-visible { outline: 3px solid #087c75; outline-offset: 2px; }
+@media (max-width: 700px) { .staff-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -67,3 +67,20 @@ See [Authentication and organization access](authentication.md) for configuratio
 `GET /api/v1/organizations/{organization_id}/customer` requires a verified Bearer token and a customer membership in the selected private organization. It returns the organization, its active branches, services with queue availability and a prospective wait, all of the caller's active tokens, and the newest 25 terminal tokens with a `history_truncated` flag. Entries include branch and service names even if the branch was closed after issuance. Token ownership is derived from the verified subject. The response is marked `Cache-Control: no-store`.
 
 The existing organization service-join and token cancellation routes remain the write paths. Manual refresh reads another dashboard snapshot. A prospective wait describes joining at the back of the current queue. A token's wait describes its actual position. Both are computed by the existing engine and can be unavailable when counters are closed.
+
+## Operator and administrator workspaces
+
+Paths below are relative to `/api/v1/organizations/{organization_id}`. All require a verified Bearer token, explicit role membership and a private active organization. Successful responses use `Cache-Control: no-store`.
+
+| Method | Path | Scope and response |
+| --- | --- | --- |
+| GET | `/operator` | Operator. Assigned active-branch counters only, their current token, eligible services and waiting counts, up to five upcoming tokens per queue, and cumulative completed and no-show counts. |
+| POST | `/counters/{counter_id}/call-next` | Assigned operator. Pass `service_id` and optionally `expected_token_id`. The dashboard always sends the displayed FIFO head. A changed head returns 409. |
+| POST | `/counters/{counter_id}/service/{action}` | Assigned operator. `start`, `complete` or `no-show` with the current `token_id`. |
+| POST | `/counters/{counter_id}/availability/{action}` | Assigned operator. `pause`, `resume`, `close` or `reopen` when the counter state permits it. |
+| GET | `/admin` | Administrator. Catalog, current waiting/called/in-service and counter counts, cumulative terminal counts, scoped member roles and counter assignments. |
+| POST / PUT | `/admin/branches` or `/admin/branches/{id}` | Administrator. Create or update `name`, `location` and `active`. Returns the branch UUID. |
+| POST / PUT | `/admin/services` or `/admin/services/{id}` | Administrator. Create or update `name`, `branch_id`, `prefix`, `minutes`, `description` and `accepting`. Returns the service UUID. |
+| POST / PUT | `/admin/counters` or `/admin/counters/{id}` | Administrator. Create or update `name`, `branch_id` and `service_ids`. Returns the counter UUID. |
+
+Closing a service to new tokens allows dispatch to drain the existing queue. Branch deactivation requires all its tokens to be terminal. A service or counter stays in its original branch. Service prefixes are fixed after issuance. Counter-service links referenced by any token stay in place because the existing foreign key preserves that history. To stop using a historical link, close that counter or close the queue to new arrivals and drain it, depending on the operational goal. The API also keeps an eligible counter for a service with waiting tokens. Conflicts return 409 without a partial write.

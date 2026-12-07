@@ -1,3 +1,5 @@
+import { AdminDashboard } from './AdminDashboard'
+import { OperatorDashboard } from './OperatorDashboard'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
@@ -200,8 +202,8 @@ function App() {
     <Route path="/register" element={<AuthForm key="register" register />} />
     <Route path="/account" element={<Account />} />
     <Route path="/account/customer" element={<CustomerDashboard />} />
-    <Route path="/account/operator" element={<Account role="operator" />} />
-    <Route path="/account/admin" element={<Account role="organization_admin" />} />
+    <Route path="/account/operator" element={<OperatorDashboard />} />
+    <Route path="/account/admin" element={<AdminDashboard />} />
     <Route path="/unauthorized" element={<Unauthorized />} />
     <Route path="/privacy" element={<Info title="Demo privacy">The demo stores a random participant identifier and token ID in this tab. Queue storage depends on the backend mode. In-memory state resets on restart, while PostgreSQL retains demo history. Please use the demo without submitting personal information.</Info>} />
     <Route path="*" element={<Info title="Page not found">Return home using the navigation or open the queue demo.</Info>} />

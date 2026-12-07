@@ -1,6 +1,6 @@
 # QueueLess development roadmap
 
-Milestones 0 through 5 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
+Milestones 0 through 6 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
 
 | Milestone and objective | Prerequisites | Scope and deliverables | Technologies | Acceptance and verification | Non-goals |
 | --- | --- | --- | --- | --- | --- |
@@ -10,8 +10,8 @@ Milestones 0 through 5 are the current approved scope. Each later milestone requ
 | 3 · Persist queues safely | 2, approval and user-provisioned Supabase project | Versioned SQL, data repository, secure connection, constraints and transactional join/dispatch | Supabase PostgreSQL, SQL, Python | Test clean migrations, retries, concurrency and restart durability | Production auth or cloud launch |
 | 4 · Add identity and access control | 3 and configured Supabase Auth | Registration, login/logout, profiles, token verification, role permissions and isolation | Supabase Auth, FastAPI security, React Router | Owner verified live ES256 Auth and administrator bootstrap. Automated RBAC and isolation passed. Live multi-user and private counter assignment checks are deferred | Business onboarding UI |
 | 5 · Deliver the customer dashboard | 4 | Membership-scoped organizations, branch and service selection, queue information, joining, cancellation, active tokens and bounded history | React, REST, PostgreSQL | Verify customer ownership and organization boundaries and smoke-test the full private flow with local Auth fixtures | Hosted RBAC verification, operator and admin dashboards, WebSockets and QR |
-| 6 · Enable business configuration | 5 and approval | Business admin UI and APIs for organizations, branches, services, counters, employees and policies | FastAPI, React, PostgreSQL | Verify tenant-scoped permissions and business-configuration workflows | Public onboarding and operator dispatch |
-| 7 · Deliver operator workflows | 5 and 6 | Dashboard, call-next, check-in, start/complete service, no-shows, walk-ins and counter availability | FastAPI, React, PostgreSQL | Verify full lifecycle, including concurrent call-next and closed counters | Prediction and reporting |
+| 6 · Deliver operator and administrator dashboards | 5 and approval | Assigned counter operations, private catalog, scoped membership and assignments, basic operational counts | FastAPI, React, PostgreSQL | Verify multi-role workflow and concurrent dispatch with disposable PostgreSQL and simulated Auth | Hosted onboarding, advanced analytics, QR, and live updates |
+| 7 · Extend queue workflows | 6 and approval | Remaining check-in and walk-in workflows | FastAPI, React, PostgreSQL | Verify lifecycle and assigned access | Prediction and reporting |
 | 8 · Stream live queue updates | 7 | Authorized WebSockets, notifications, reconnect and state resync | FastAPI WebSockets, React | Test reconnection, scoped channel access and stale state recovery | Paid SMS or external brokers |
 | 9 · Add QR and operational analytics | 7 and 8 | Expiring signed QR verification and business reporting dashboards | Python, PostgreSQL, React | Verify expiration and replay handling, and reconcile aggregates against fixture data | ML or tracking beyond operational needs |
 | 10 · Improve wait estimation | 7 and sufficient history | Service averages and min-heap simulation for counter availability | Python, heapq, PostgreSQL | Measure error against baseline, verify fallback with sparse history | ML training |

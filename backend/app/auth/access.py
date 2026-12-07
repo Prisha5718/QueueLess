@@ -53,6 +53,15 @@ def organization_access(
         yield conn, Organization(**organization), roles
 
 
+def assigned_counters(conn: Connection, organization: UUID, subject: UUID) -> list[UUID]:
+    rows = conn.execute(
+        """SELECT a.counter_id FROM operator_assignments a JOIN branches b ON b.id = a.branch_id
+           WHERE a.organization_id = %s AND a.user_id = %s AND b.active ORDER BY b.name, a.counter_id""",
+        (organization, subject),
+    )
+    return [row["counter_id"] for row in rows]
+
+
 def require_counter(conn: Connection, organization: UUID, subject: UUID, counter: UUID) -> None:
     if not conn.execute(
         """SELECT 1 FROM operator_assignments a JOIN branches b ON b.id = a.branch_id
@@ -67,6 +76,21 @@ def require_profile(conn: Connection, subject: UUID) -> None:
         raise MissingRecord("User profile not found.")
 
 
+def protect_active_counter(conn: Connection, organization: UUID, user: UUID, counter: UUID | None = None) -> None:
+    if conn.execute(
+        """SELECT 1 FROM operator_assignments a
+           JOIN tokens t ON t.organization_id = a.organization_id AND t.counter_id = a.counter_id
+           WHERE a.organization_id = %(org)s AND a.user_id = %(user)s
+             AND (%(counter)s::uuid IS NULL OR a.counter_id = %(counter)s)
+             AND t.status IN ('called', 'in_service')
+             AND NOT EXISTS (
+                 SELECT 1 FROM operator_assignments other WHERE other.organization_id = a.organization_id
+                     AND other.counter_id = a.counter_id AND other.user_id <> a.user_id
+             ) LIMIT 1""", {"org": organization, "user": user, "counter": counter},
+    ).fetchone():
+        raise QueueConflict("Finish the active token or assign another operator before removing access.")
+
+
 def change_membership(conn: Connection, organization: UUID, user: UUID, role: Role, enabled: bool) -> None:
     if enabled:
         require_profile(conn, user)
@@ -75,6 +99,8 @@ def change_membership(conn: Connection, organization: UUID, user: UUID, role: Ro
                VALUES (%s, %s, %s) ON CONFLICT DO NOTHING""", (organization, user, role),
         )
     else:
+        if role == Role.OPERATOR:
+            protect_active_counter(conn, organization, user)
         conn.execute(
             "DELETE FROM organization_memberships WHERE organization_id = %s AND user_id = %s AND role = %s",
             (organization, user, role),
@@ -86,7 +112,7 @@ def change_assignment(
 ) -> None:
     if not conn.execute(
         """SELECT 1 FROM counters c JOIN branches b ON b.id = c.branch_id
-           WHERE c.id = %s AND b.id = %s AND b.organization_id = %s""", (counter, branch, organization),
+           WHERE c.id = %s AND b.id = %s AND b.organization_id = %s AND (b.active OR NOT %s)""", (counter, branch, organization, enabled),
     ).fetchone():
         raise MissingRecord("Counter not found in this branch.")
     if enabled:
@@ -100,6 +126,7 @@ def change_assignment(
                VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING""", (organization, branch, counter, user),
         )
     else:
+        protect_active_counter(conn, organization, user, counter)
         conn.execute(
             """DELETE FROM operator_assignments
                WHERE organization_id = %s AND branch_id = %s AND counter_id = %s AND user_id = %s""",

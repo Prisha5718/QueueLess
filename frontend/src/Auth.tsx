@@ -195,7 +195,10 @@ export function Account({ role }: { role?: Role }) {
     {loading && <p role="status">Loading your account…</p>}
     {error && <><p className="error" role="alert">{error}</p><button className="button outline" onClick={retry}>Retry</button></>}
     {profile && <>
-      {role ? <p>{roleLinks[role].description}</p> : <p>Choose an area available through your organization memberships.</p>}
+      {role ? <p>{roleLinks[role].description}</p> : <>
+        <p>Choose an area available through your organization memberships.</p>
+        <p>Profile UUID <code className="profile-id">{profile.id}</code></p>
+      </>}
       {!authorized.length ? <p>You have no organization memberships yet. An organization administrator can grant access.</p> :
         <ul className="auth-memberships">
           {authorized.map(item => <li key={item.id}><strong>{item.name}</strong>

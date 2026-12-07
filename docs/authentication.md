@@ -75,3 +75,20 @@ Milestone 5 does not require another hosted account or migration. Local test ide
 For future live verification, first obtain explicit approval to write to the development database and use a known, verified profile. An organization administrator may use `PUT /api/v1/organizations/{organization_id}/members/{user_id}` with `{"role":"customer","enabled":true}` to grant another initialized profile customer access. For the owner's existing administrator identity, a trusted database owner must make an explicitly reviewed, scoped customer grant. The HTTP self-grant restriction remains in force.
 
 Provision a fictional private catalog under that same approved organization in one database transaction. Lock and verify the active organization with `NOT is_demo`, insert a branch, insert an accepting service and an available counter referencing that branch, and insert the matching `counter_services` row. Use new UUIDs and explicit column lists. The disposable fixture provides the minimal row shapes. Keep the private schema outside the Data API and leave both existing demo catalogs alone. Sign in as the approved customer, select the organization, branch and service, join, refresh and cancel the token, then verify the history entry. Any approved live checks should keep credentials and account identifiers out of logs and screenshots. Live multi-user RBAC and private counter assignments remain deferred until the owner approves that verification.
+
+## Operator and administrator dashboard access
+
+| Capability | Customer | Operator | Organization administrator |
+| --- | --- | --- | --- |
+| View the operator workspace | With an additional operator role | Active branch assignments only | With an additional operator role and assignment |
+| Dispatch, start, complete, no-show and set availability | With an additional operator role and assignment | Assigned counters and eligible services | With an additional operator role and assignment |
+| View and configure a private catalog and read scoped members and assignments | With an additional administrator role | With an additional administrator role | Own organizations |
+| Change customer or operator roles and counter assignments | With an additional administrator role | With an additional administrator role | Other initialized profiles in own organizations |
+
+The account page shows the signed-in person's own profile UUID. Administrators use a UUID shared by the intended member. The application has no global directory and returns no provider email or identity record in staff snapshots. Administrator provisioning stays with the trusted CLI. HTTP self-grants and self-assignment remain prohibited.
+
+An administrator can remove an assignment or revoke an operator role once a counter has no called or in-service token, or after assigning another operator to that counter. Role revocation removes assignments through the existing cascade. The replacement can finish the current token at the same counter. The server rechecks roles and assignments on each protected call, including calls with previously issued JWTs.
+
+### Future owner verification on Windows ARM64
+
+With explicit approval for a controlled hosted exercise, use the existing Windows setup for native libpq and verified TLS, plus the existing ES256/JWKS configuration. Milestone 6 adds no migration. In an approved private organization, use the administration workspace to configure a fictional branch, service and counter. With separately approved initialized profiles, grant customer and operator access and assign the operator to the counter. Follow one token from customer join through operator call, start and completion, then confirm customer history and administrator totals. Check denied cross-organization access and assignment revocation with the approved profiles. Keep real identifiers and credentials private. Hosted Milestone 5 dashboard verification, multi-user RBAC, private counter assignments and the Milestone 6 end-to-end workflow remain deferred.

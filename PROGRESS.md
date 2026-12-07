@@ -86,3 +86,15 @@ Live multi-user RBAC and private counter assignment remain pending. These are co
 - All 42 backend tests passed, including 13 disposable PostgreSQL integration tests. The new regression test checks that an already-issued JWT loses customer snapshot, join, refresh and cancel access after membership revocation, even if its user still holds the administrator role. Ruff, compilation, TypeScript, the production build and Git whitespace checks passed. The existing Starlette TestClient deprecation warning remains.
 - Chromium at 390 px and 1440 px passed with simulated Auth and disposable PostgreSQL. The closure checks covered reload and session renewal, keyboard service selection and focus, cancellation conflict recovery, authorization failure and retry, organization and account switching, and both public demos.
 - The live Milestone 4 results above came from the owner. Hosted Milestone 5 verification, multi-user RBAC and private counter assignment remain deferred. Draft PR #5 awaits owner approval.
+
+## Milestone 6 operator and administrator dashboards
+
+Milestone 5 merged in PR #5 at `583e0a4`. Milestone 6 adds private staff workspaces, manual refresh, operator dispatch and availability, organization configuration, scoped membership and assignment management, and operational counts.
+
+- The operator workspace shows active branch assignments, eligible queue counts and up to five upcoming tokens. Dispatch checks the expected FIFO head under the organization lock. Token transitions confirm the currently assigned token. The response carries no account emails or participant identifiers.
+- The administrator workspace preserves token history and rejects changes that would strand active work. A used counter-service link remains in place to satisfy the existing historical foreign key. The last operator cannot be removed from a counter with a called or in-service token until a replacement is assigned or the work ends.
+- No migration or hosted change is required. Owner-verified live Milestone 4 remains separate from Milestone 6 local verification. Live Milestone 5, multi-user RBAC, private counter assignments and the Milestone 6 hosted workflow remain deferred.
+
+Verified with 44 backend tests, including 15 disposable PostgreSQL tests. Ruff, Python compilation, TypeScript, Vite production build and Git whitespace checks passed. The suite emitted the Starlette TestClient deprecation and an intermittent Pydantic alias warning in an existing concurrent test. No frontend lint script is configured.
+
+Chromium passed at 390 px and 1440 px with simulated Auth and disposable PostgreSQL. It exercised administration and catalog setup, member grants and assignments, customer join, operator dispatch and service, customer history, administrator totals, cancellation, no-show, availability, role denial, assignment revocation and both public demos. It also checked organization and account changes, access-denial recovery, keyboard focus, overflow and console errors.

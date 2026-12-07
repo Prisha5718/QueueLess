@@ -17,10 +17,11 @@ export class ApiError extends Error {
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(baseUrl + path, { ...init, signal: AbortSignal.timeout(8000) })
+    response = await fetch(baseUrl + path, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000) })
   } catch {
     throw new ApiError('The API is unavailable. Try refreshing in a moment.', 0)
   }
+  if (response.status === 204) return undefined as T
   const body = await response.json().catch(() => undefined)
   if (response.status === 503) {
     throw new ApiError('Queue storage is unavailable. Please try again later.', 503)

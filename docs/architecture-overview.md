@@ -22,3 +22,9 @@ The API chooses a storage mode explicitly. PostgreSQL runs the existing engine i
 ## Customer dashboard
 
 The authenticated account routes the customer to `/account/customer`. The organization selector uses customer memberships from `/api/v1/me`. The dashboard endpoint takes the organization lock, verifies that membership and uses the existing queue engine to build a read snapshot. Branch and service selection lives in React, and joins and cancellations use the existing protected endpoints. Switching organizations unmounts the scoped snapshot. The displayed profile is keyed to the current session, so logout and account changes drop the previous customer's data. The dashboard uses manual refresh. No additional migration is required.
+
+## Staff dashboards
+
+The operator and administrator views share a role-scoped React workspace. They load organization snapshots through FastAPI and reset private state on organization, account or token changes. The operator snapshot projects only assigned counters, bounded FIFO previews and anonymous token numbers. Commands still use the existing queue engine. The dashboard sends the expected next or current token identifier so a concurrent change cannot silently dispatch or modify a different ticket.
+
+Administrator catalog edits, role changes, assignment changes and queue operations take the same PostgreSQL organization lock. Validation and writes occur in one transaction. Catalog edits preserve historical references, and removing the last operator from a counter with a called or serving token returns a conflict. Snapshot response size scales with the scoped catalog and memberships. Neither staff endpoint returns full token history.
