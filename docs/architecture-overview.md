@@ -5,15 +5,15 @@ flowchart LR
     User[Browser] --> UI[React and TypeScript]
     UI -->|JSON over /api/v1| Proxy[Vite development proxy]
     Proxy --> API[FastAPI]
-    API --> Queue[Python DemoQueue]
+    API --> Queue[Python QueueEngine]
     Queue --> State[(Process memory)]
     API -. future repository .-> DB[(Supabase PostgreSQL)]
     UI -. future sign-in .-> Auth[Supabase Auth]
 ```
 
-## Starter
+## Current architecture
 
-React owns presentation and fetches state through the TypeScript API client. FastAPI parses UUIDs and request bodies and returns a typed response. The Python domain model owns token ordering, identifiers, status and wait estimation. An app factory provides an independent queue for each test app.
+React owns presentation and fetches state through the TypeScript API client. FastAPI parses UUIDs and request bodies and returns a typed response. The Python domain model owns token ordering, identifiers, status and wait estimation. An app factory creates separate in-memory catalogs for the salon and college demos. Both use the same queue engine. The college simulator routes shape data through Pydantic schemas while the engine handles atomic lifecycle transitions and estimates. See [Core queue engine](queue-engine.md) for the state diagrams and storage boundary.
 
 ## Persistence plan
 

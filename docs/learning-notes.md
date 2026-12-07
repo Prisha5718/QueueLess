@@ -14,3 +14,13 @@ stateDiagram-v2
 ```
 
 Run the checks in the README to see how domain tests and API tests complement each other. In an interview, explain why a set and deque coexist, why positions change when someone cancels, why a public ticket number differs from an internal UUID, and why a thread lock cannot enforce uniqueness across servers. The planned database will move cross-process guarantees into constraints and transactions.
+
+## Milestone 2
+
+Follow a call-next request from the React operator view to the Vite proxy and FastAPI route. After validating identifiers, the engine reads the first deque entry, reserves the counter, changes the token to called, updates monitoring counts and records an event under one lock. The route sends a token snapshot back to the browser. A refresh reads the latest backend state for every token saved in that tab.
+
+The state machine answers whether an action is legal. The lock makes the answer and the resulting write indivisible across backend threads. Both are required. With only a state check, two requests could see the same available counter before either writes a reservation. With only a lock, the engine could still perform illegal transitions in sequence.
+
+For interview practice, explain why a deque is a good fit for removing the oldest customer, why it still needs a scan for arbitrary cancellation, and how a heap chooses the next counter without sorting the full counter list for each waiting customer. Then explain how PostgreSQL transactions and unique constraints could preserve those guarantees after adding more workers.
+
+Domain diagrams, a worked heap example and complexity details are in [Core queue engine](queue-engine.md).

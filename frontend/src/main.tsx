@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, Clock3, GraduationCap, HeartPulse, Landmark, ListOrdered, MapPin, Scissors, Search, Ticket, Wrench } from 'lucide-react'
 import { api, ApiError, type Token } from './api'
+import { DigitalToken } from './DigitalToken'
+import { Simulator } from './Simulator'
 import './styles.css'
 
 const categories = [
@@ -36,7 +38,7 @@ function Header() {
     <Wordmark />
     <nav aria-label="Main navigation">
       <Link to="/">Home</Link><Link to="/#how">How it works</Link>
-      <Link to="/#explore">Explore businesses</Link><Link to="/#business">For businesses</Link>
+      <Link to="/#explore">Explore businesses</Link><Link to="/simulator">Simulator</Link><Link to="/#business">For businesses</Link>
     </nav>
     <div className="nav-actions"><Link to="/login" className="login-link">Login</Link><Link to="/demo" className="button primary small">Get started <ArrowRight size={15} /></Link></div>
   </div></header>
@@ -52,18 +54,8 @@ function Footer() {
 const sample: Token = { id: '', number: 'QLS-014', status: 'waiting', position: 3, estimated_wait_minutes: 8 }
 
 function TokenCard({ token, example = false }: { token: Token; example?: boolean }) {
-  return <article className="token-card" aria-label={example ? 'Example digital token' : 'Your digital token'}>
-    <div className="token-business">
-      <span className="tile-icon"><Scissors size={20} /></span>
-      <div><strong>Studio North</strong><small>Fictional salon · Walk-in service</small></div>
-    </div>
-    <div className="token-number"><div><small>Digital token</small><strong>{token.number}</strong></div>
-      <span className={'pill ' + token.status}><span />{token.status === 'waiting' ? 'In queue' : 'Cancelled'}</span></div>
-    <dl className="token-metrics">
-      <div><dt><ListOrdered size={16} /> Queue position</dt><dd>{token.position === null ? '—' : '#' + token.position}</dd></div>
-      <div><dt><Clock3 size={16} /> Estimated wait</dt><dd>{token.estimated_wait_minutes === null ? '—' : `~${token.estimated_wait_minutes} min`}</dd></div>
-    </dl>
-  </article>
+  return <DigitalToken token={token} organization="Studio North" service="Walk-in service"
+    label={example ? 'Example digital token' : 'Your digital token'} example={example} />
 }
 
 function Landing() {
@@ -110,7 +102,7 @@ function Landing() {
 function Demo() {
   const [token, setToken] = useState<Token | null>(null)
   const [status, setStatus] = useState('Checking API…')
-  const [waiting, setWaiting] = useState<number | null>(null)
+  const [queue, setQueue] = useState<{ waiting: number; counters: number } | null>(null)
   const [pending, setPending] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -126,17 +118,13 @@ function Demo() {
       throw failure
     })
     setStatus(health.environment === 'production' ? 'Demo disabled' : 'API connected')
-    setWaiting((await api.queue()).waiting)
     const id = sessionStorage.getItem('qls-token')
-    if (id) {
-      try {
-        setToken(await api.token(id))
-      } catch (failure) {
-        if (!(failure instanceof ApiError) || failure.status !== 404) throw failure
-        sessionStorage.removeItem('qls-token')
-        setToken(null)
-        setNotice('That token has expired. You can join again.')
-      }
+    const snapshot = await api.salonSnapshot(id)
+    setQueue(snapshot)
+    setToken(snapshot.token)
+    if (id && !snapshot.token) {
+      sessionStorage.removeItem('qls-token')
+      setNotice('That token has expired. You can join again.')
     }
   }
 
@@ -163,7 +151,12 @@ function Demo() {
       <Link to="/" className="text-link"><ArrowLeft size={17} /> Back to home</Link>
       <p className="eyebrow">Interactive demonstration</p><h1>Take a digital token.</h1>
       <p className="intro">Try the walk-in queue for Studio North, a fictional salon. The queue resets when the backend restarts.</p>
-      <div className="demo-status" role="status">{status}{waiting !== null && ` · ${waiting} waiting`}</div>
+      <div className="demo-status" role="status">{status}</div>
+      {queue && <dl className="demo-summary">
+        <div><dt>Total waiting customers</dt><dd>{queue.waiting}</dd></div>
+        <div><dt>Available counters</dt><dd>{queue.counters}</dd></div>
+      </dl>}
+      <p className="demo-summary-note">The total includes your token while it is waiting.</p>
       <div className="actions">
         {token?.status === 'waiting'
           ? <button className="button outline" disabled={pending} onClick={() => void run(async () => { saveToken(await api.cancel(token.id)); await refresh() })}>Cancel token</button>
@@ -175,6 +168,7 @@ function Demo() {
           })}>Join demo queue <ArrowRight size={18} /></button>}
         <button className="button outline" disabled={pending} onClick={() => void run(refresh)}>Refresh</button>
       </div>
+      <p className="demo-simulator-link"><Link to="/simulator" className="text-link">Explore the multi-service simulator <ArrowRight size={17} /></Link></p>
       {pending && <p role="status">Updating queue…</p>}
       {notice && <p role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
@@ -196,6 +190,7 @@ function App() {
   return <><a className="skip-link" href="#main">Skip to content</a><Header /><Routes>
     <Route path="/" element={<Landing />} />
     <Route path="/demo" element={<Demo />} />
+    <Route path="/simulator" element={<Simulator />} />
     <Route path="/login" element={<Info title="Login is planned">The current demo uses a random identifier and works without an account.</Info>} />
     <Route path="/privacy" element={<Info title="Demo privacy">The demo stores a random participant identifier and token ID in this tab. Queue state lives in server memory until the backend restarts. Please use the demo without submitting personal information.</Info>} />
     <Route path="*" element={<Info title="Page not found">Return home using the navigation or open the queue demo.</Info>} />

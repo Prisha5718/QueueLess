@@ -69,3 +69,25 @@ def test_development_cors(client):
 
     assert preflight("http://localhost:3000").headers["access-control-allow-origin"] == "http://localhost:3000"
     assert "access-control-allow-origin" not in preflight("https://example.invalid").headers
+
+
+def test_salon_snapshot_distinguishes_total_position_and_estimate(client):
+    prefix = "/api/v1/demo/queue"
+    assert client.get(f"{prefix}/snapshot").json() == {"waiting": 0, "counters": 2, "token": None}
+    first, second, third = [
+        client.post(f"{prefix}/join", json={"participant_id": str(uuid4())}).json()
+        for _ in range(3)
+    ]
+    params = {"token_id": first["id"]}
+    client.post(f"/api/v1/demo/tokens/{third['id']}/cancel")
+    snapshot = client.get(f"{prefix}/snapshot", params=params).json()
+    assert snapshot == {"waiting": 2, "counters": 2, "token": first}
+    assert first["position"] == 1 and first["estimated_wait_minutes"] == 0
+    assert second["position"] == 2 and second["estimated_wait_minutes"] == 0
+    assert third["position"] == 3 and third["estimated_wait_minutes"] == 8
+    client.post(f"/api/v1/demo/tokens/{first['id']}/cancel")
+    snapshot = client.get(f"{prefix}/snapshot", params=params).json()
+    assert snapshot["waiting"] == 1
+    assert snapshot["token"]["status"] == "cancelled"
+    assert snapshot["token"]["position"] is None
+    assert client.get(f"{prefix}/snapshot", params={"token_id": str(uuid4())}).json()["token"] is None

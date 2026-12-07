@@ -8,7 +8,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, UUID4
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .engine.models import MissingRecord
 from .queue import DemoQueue, QueueConflict, Status, Token
+from .simulator_routes import simulator_router
 
 
 class Settings(BaseSettings):
@@ -47,6 +49,12 @@ class TokenResponse(BaseModel):
     estimated_wait_minutes: int | None
 
 
+class SalonSnapshot(BaseModel):
+    waiting: int
+    counters: int
+    token: TokenResponse | None
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     app = FastAPI(title="QueueLess", version="0.1.0")
@@ -79,14 +87,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings.environment in {"development", "test"}:
         queue = DemoQueue()
         app.state.demo_queue = queue
+        app.include_router(simulator_router())
 
         @app.exception_handler(QueueConflict)
         async def conflict(_request: Request, error: QueueConflict) -> JSONResponse:
             return JSONResponse({"detail": str(error)}, status_code=409)
 
-        @app.exception_handler(KeyError)
-        async def missing_token(_request: Request, _error: KeyError) -> JSONResponse:
-            return JSONResponse({"detail": "Demo token not found."}, status_code=404)
+        @app.exception_handler(MissingRecord)
+        async def missing_record(_request: Request, error: MissingRecord) -> JSONResponse:
+            return JSONResponse({"detail": str(error)}, status_code=404)
 
         @app.get("/api/v1/demo/queue")
         def summary() -> QueueSummary:
@@ -95,6 +104,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 waiting=queue.waiting_count(),
                 counters=queue.counters,
                 service_minutes=queue.service_minutes,
+            )
+
+        @app.get("/api/v1/demo/queue/snapshot")
+        def salon_snapshot(token_id: UUID4 | None = None) -> SalonSnapshot:
+            waiting, token = queue.snapshot(token_id)
+            return SalonSnapshot(
+                waiting=waiting, counters=queue.counters,
+                token=TokenResponse.model_validate(token, from_attributes=True) if token else None,
             )
 
         @app.post("/api/v1/demo/queue/join", response_model=TokenResponse, status_code=201)

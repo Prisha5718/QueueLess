@@ -1,31 +1,31 @@
 # QueueLess progress
 
-Milestones 0 and 1 are complete as of 7 December 2026. Milestone 2 awaits approval.
+Milestones 0 through 2 are implemented as of 7 December 2026. Milestones 0 and 1 were merged in GitHub PR #1 at `5c259a6`. The project owner reviewed Milestone 2 in Cloud Desktop, manually tested its customer and operator workflows, and approved publishing Milestone 2 with the 2.1 refinements. The feature branch targets `main` for review.
 
 ## Delivered
 
-- Inspected the existing Git checkout and preserved its README project description. Added contributor instructions, product specification, roadmap, architecture, decision record, API reference and learning notes.
-- Built FastAPI health and API docs, validated settings, environment examples, and a development-only in-memory queue.
-- Built the responsive public landing page and connected the React demo to health, queue, token and cancellation endpoints.
-- Configured a same-origin Vite proxy for local and private Cloud development.
+- Preserved the responsive landing page, salon demo and original API endpoints. The salon adapter now uses the core engine.
+- Added independent service queues, multi-organization and branch catalog support, counter reservations and the complete six-state token lifecycle.
+- Added a heap-based wait estimate, bounded recent activity, status counters and service sessions.
+- Added a development-only college simulator with customer, operator and monitoring views.
+- Refined the shared token card, customer service selection, operator actions, monitoring, and responsive spacing. Added a single salon snapshot so the waiting total and token position describe the same point in time.
+- Documented the state machines, queue and counter APIs, estimates, transaction boundary and database migration plan.
 
 ## Verified
 
 | Check | Result |
 | --- | --- |
-| Environment | Debian 13, Git 2.56.1, Python 3.12.14, pip 26.2.2, Node 24.22.3, npm 11.19.1 |
-| Installation | Python virtual environment and npm install succeeded. Cloud required a writable npm cache under /tmp. |
-| Python | 12 Pytest tests passed. Syntax compilation and Ruff passed. Starlette emitted an HTTPX TestClient deprecation warning. |
-| Frontend | TypeScript and Vite production build passed. |
-| Integration | Live Uvicorn and Vite responded correctly. Chromium verified health, join, server-issued token, position, wait, refresh after reload, cancellation and unavailable-API handling. |
-| Visual review | Rendered Chromium landing page reviewed at 1440px and 390px. Browser checks found no horizontal overflow at those widths. |
-| Git | The milestone checkpoint is prepared from initial commit `6208212` on the milestone feature branch. Publishing status is tracked by the GitHub branch and pull request. |
+| Baseline | All 12 existing tests passed and remain unchanged. |
+| Backend | All 24 tests passed, including the new salon snapshot regression. Ruff and syntax compilation passed. Starlette still supports the installed HTTPX test client and emits a deprecation warning recommending a different package. Test dependencies remain pinned. |
+| Frontend | TypeScript and the Vite production build passed. |
+| Cloud Chromium | At 390, 768, 1024 and 1440 px, verified landing navigation, two independent queues and counters, full service lifecycle, no-show, cancellation, counter availability controls, live monitoring, token refresh, invalid operations, empty queues and unavailable API handling. |
+| Compatibility | At all four widths, the salon demo verified join, cancellation, heading spacing, and a live position #1 with two waiting customers and a zero-minute estimate. The simulator also verified keyboard selection, visible focus, confirmation dismissal, and the unavailable estimate with no eligible counter operating. |
 
-## Open work and environment limits
+## Preview and limitations
 
-- Queue state and cancelled token records live in a single process and reset at restart. Tokens are anonymous demo handles. Real customer traffic requires authenticated ownership, durable storage and traffic controls.
-- The wait approximation assumes identical service times and available counters at the start. Operator dispatch, live WebSocket updates and machine learning are future work.
-- Supabase is unconfigured. Environment examples contain blank connection settings.
-- The current Cloud configuration exposes SSH on port 22 and has no HTTP preview configured. Local run instructions are in README.md.
+- In Cloud Desktop Chromium, open `http://localhost:3000/simulator`. The frontend proxies `/api` to one FastAPI worker on port 8010.
+- Demo state is shared within the process and resets at restart. Operator controls are unauthenticated and excluded from production. Use fictional data.
+- The estimate assumes currently operating shared counters will work on the selected service after finishing their existing assignments.
+- Supabase, persistent concurrency guarantees, authentication and WebSockets are future milestones.
 
-Review the milestone checkpoint in a pull request before approving Milestone 2.
+Review the pull request before merging. Milestone 3 awaits separate approval.

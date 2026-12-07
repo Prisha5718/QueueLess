@@ -7,8 +7,33 @@ The API runs by default on port 8010. Swagger UI lives at `/docs` and OpenAPI at
 | `GET /` | App name and service links |
 | `GET /api/v1/health` | Name, status, version, environment and database configuration status |
 | `GET /api/v1/demo/queue` | Fictional business, waiting count, active counters and service-time assumption |
+| `GET /api/v1/demo/queue/snapshot?token_id={uuid}` | Waiting count, counter count and optional token computed under one lock |
 | `POST /api/v1/demo/queue/join` | 201 with a token, given a JSON body with a random UUIDv4 `participant_id` |
 | `GET /api/v1/demo/tokens/{token_id}` | Current position, approximate wait and lifecycle state |
 | `POST /api/v1/demo/tokens/{token_id}/cancel` | Terminal cancelled state |
 
 Error responses include a string `detail`. Unknown tokens return 404, duplicate joins and disallowed transitions return 409, and invalid data returns 422. Cancelled tokens have null position and wait. A waiting token has a null wait if no counter is available. Demo routes exist only in development and test environments.
+
+The snapshot takes an optional UUIDv4 query parameter. It returns a null token if the ID is absent or no longer exists. The total waiting count includes the requested token while it is waiting. Position counts only the token’s place in FIFO order. With an eligible idle counter, a zero-minute estimate can occur while the token is still waiting.
+
+## College simulator
+
+All paths below start with `/api/v1/demo/simulator` and are only registered in development and test mode. Swagger shows the request and response schemas. The salon routes remain available under the original paths.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | `/dashboard` | Fictional organization and branch, services, counters, statistics and recent activity in one snapshot |
+| GET | `/services` | Service catalog and queue summaries |
+| GET | `/services/{service_id}/queue` | One service queue summary |
+| POST | `/services/{service_id}/join` | 201 with an issued token. Body includes `participant_id` |
+| GET | `/tokens/{token_id}` | Token details, lifecycle, position and estimated wait |
+| POST | `/tokens/{token_id}/cancel` | Cancel a waiting or called token |
+| GET | `/counters` | Counter states and assignments |
+| GET | `/counters/{counter_id}` | One counter's state and assignment |
+| POST | `/counters/{counter_id}/call-next` | Call the FIFO head for body `service_id`, or return JSON `null` for an empty queue |
+| POST | `/counters/{counter_id}/service/{action}` | `start`, `complete`, or `no-show`. Body includes the expected `token_id` |
+| POST | `/counters/{counter_id}/availability/{action}` | `pause`, `resume`, `close`, or `reopen` an eligible counter |
+| GET | `/statistics` | Counts by token status and available counters |
+| GET | `/events` | Up to 100 recent successful actions, newest first |
+
+Resource identifiers are UUIDv4. Validation failures return 422, missing resources return 404, and duplicate or incompatible operations return 409. These errors have a string `detail`. Join accepts an anonymous UUID only. Requests from another browser session use the same development-process simulator data. Operator controls are unauthenticated and intended for local simulation.
