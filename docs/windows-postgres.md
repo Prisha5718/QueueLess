@@ -15,7 +15,68 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-If you already have a clean QueueLess clone, open it, run `git fetch origin` and switch to the feature branch. Use the virtual environment's Python directly to avoid invoking activation scripts.
+If you already have a clean QueueLess clone, open it, run `git fetch origin` and switch to the feature branch. Use the virtual environment's Python directly to avoid invoking activation scripts. On native Windows ARM64, follow the client library steps below before using Psycopg.
+
+### Windows ARM64
+
+On native ARM64 CPython, the requirements file installs plain Psycopg 3. Its Python implementation loads a native `libpq.dll` and its dependent DLLs at import time. PyPI currently has a CPython 3.11 Windows x64 bundled wheel and no Windows ARM64 bundled wheel for the pinned release. The native steps below use the MSYS2 CLANGARM64 PostgreSQL package as the client library provider. QueueLess does not use its database server.
+
+1. On Windows 11 ARM64, install the [official MSYS2 ARM64 build](https://www.msys2.org/) to `C:\msys64`, or adjust the paths below to match your installation. Open the **MSYS2 CLANGARM64** terminal from the Start menu.
+2. In that MSYS2 terminal, run the commands below. If the update asks you to close the terminal, reopen **CLANGARM64** and repeat `pacman -Syu` before installing PostgreSQL.
+
+```sh
+pacman -Syu
+pacman -S --needed mingw-w64-clang-aarch64-postgresql
+```
+
+3. Return to **Windows PowerShell 5.1**, in the repository's `backend` directory. Reuse the existing virtual environment. The PATH override is limited to this PowerShell session. Keep this session for future backend commands that use the native driver.
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw 'Could not update the feature branch' }
+$Python = '.\.venv\Scripts\python.exe'
+$LibpqBin = 'C:\msys64\clangarm64\bin'
+if (-not (Test-Path (Join-Path $LibpqBin 'libpq.dll'))) { throw "ARM64 libpq.dll is missing from $LibpqBin" }
+$env:Path = "$LibpqBin;$env:Path"
+$env:PSYCOPG_IMPL = 'python'
+& $Python -m pip install -r requirements.txt
+if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+& $Python -m pip check
+if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
+& $Python -c "import sysconfig; from psycopg import pq; print(sysconfig.get_platform(), pq.__impl__, pq.version())"
+```
+
+The expected import output begins with `win-arm64 python` and ends with a numeric libpq version. This confirms that Python can load the native DLL without contacting Supabase. Stop here if import fails. Keep the matching CLANGARM64 DLLs together in their package directory. The published wheel metadata and MSYS2 package definition were checked in Cloud. Actual Windows ARM64 installation and import require confirmation on your computer.
+
+If the existing virtual environment is missing or points at a different architecture, create a separate one with your verified native Python. Replace the `$Python` assignment above with the new interpreter path.
+
+```powershell
+py -3.11 -c "import sysconfig; assert sysconfig.get_platform() == 'win-arm64'; print(sysconfig.get_platform())"
+if ($LASTEXITCODE -ne 0) { throw 'Choose your native ARM64 Python 3.11 executable first' }
+py -3.11 -m venv .venv-arm64
+$Python = '.\.venv-arm64\Scripts\python.exe'
+```
+
+#### x64 fallback
+
+If the native client package or DLL loading blocks progress, install the **Windows installer (64-bit)** from the [CPython 3.11.9 release page](https://www.python.org/downloads/release/python-3119/). That installer is x64. Create a separate virtual environment using the full path of that interpreter and keep the ARM64 environment for later. Use a fresh PowerShell window to avoid the native PATH override.
+
+```powershell
+$X64Python = Read-Host 'Enter the full path to the x64 python.exe'
+& $X64Python -c "import sysconfig; assert sysconfig.get_platform() == 'win-amd64'; print(sysconfig.get_platform())"
+if ($LASTEXITCODE -ne 0) { throw 'The selected interpreter is not x64' }
+& $X64Python -m venv .venv-x64
+$Python = '.\.venv-x64\Scripts\python.exe'
+& $Python -m pip install -r requirements.txt
+if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+& $Python -m pip install --only-binary=:all: 'psycopg[binary]==3.3.3'
+if ($LASTEXITCODE -ne 0) { throw 'Bundled Psycopg installation failed' }
+& $Python -m pip check
+if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
+& $Python -c "import sysconfig; from psycopg import pq; print(sysconfig.get_platform(), pq.__impl__, pq.version())"
+```
+
+Expect `win-amd64 binary` followed by the bundled libpq version. The explicit binary install covers emulated environments where Python's machine marker can reflect the host instead of its wheel platform. Substitute the selected `$Python` for the default virtual environment interpreter in later commands.
 
 ## 2. Provide the credential and trust root locally
 

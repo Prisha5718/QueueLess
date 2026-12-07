@@ -38,3 +38,9 @@ PR #2 was merged at `823b38a` before this milestone. The PostgreSQL adapter, pri
 - **Database:** The five integration tests used a disposable loopback PostgreSQL 16.2 instance in Cloud. They covered migration and seed repeatability, schema isolation, lifecycle and FIFO, two independent connection races, rollback after an event write failed, and persistence from a fresh backend process.
 - **Frontend:** TypeScript, Vite build and 390 px / 1440 px Chromium flows passed with the same local PostgreSQL instance. An HTTP token snapshot also retained its token and position across a Uvicorn restart.
 - **Live gate:** The Supabase Session pooler has no verified native TCP route from Cloud. Windows TLS authentication, isolated integration tests, and the live restart check remain pending. No Supabase credentials or schema changes were used in Cloud.
+
+
+### Windows ARM64 dependency follow-up
+
+- PyPI has no non-yanked Windows ARM64 wheel for `psycopg-binary`. Native Windows ARM64 now selects the pure-Python Psycopg 3 distribution and uses an externally provided ARM64 libpq. Linux and conventional Windows x64 keep the bundled driver.
+- The Windows guide documents the native MSYS2 client package, a credential-free DLL import check, and a separate x64 emulation fallback. Cross-target wheel resolution and Linux runtime testing verify parts of the setup. A successful native installation on the owner's Windows laptop and live Supabase verification are pending.
