@@ -75,6 +75,15 @@ def create_app(settings: Settings | None = None, *, database_schema: str = "queu
     )
     app = FastAPI(title="QueueLess", version="0.1.0")
     app.include_router(protected_router(database, verifier))
+
+    @app.middleware("http")
+    async def private_cache_control(request: Request, call_next):
+        response = await call_next(request)
+        path = request.scope["path"].removesuffix("/")
+        if path == "/api/v1/me" or path == "/api/v1/organizations" or path.startswith("/api/v1/organizations/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     if settings.environment == "development":
         app.add_middleware(
             CORSMiddleware,
