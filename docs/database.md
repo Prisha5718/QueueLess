@@ -38,7 +38,7 @@ python -m app.db migrate
 python -m app.db seed
 ```
 
-`check` runs a read-only `SELECT 1`. The other commands are explicit writes. Run them against a live database only with the owner's approval. Migrations run in filename order with a transaction-scoped advisory lock and SHA-256 ledger. An execution failure rolls back schema changes and ledger writes. A successful migration stays applied. Keep applied files immutable and use a new reviewed forward migration or a restored backup to address a problem. Application startup never runs migrations, seeds or resets. Seed uses stable fictional UUIDs and insert-only conflict handling, so re-running it leaves existing tokens, sessions and counter state intact.
+`check` runs a read-only `SELECT 1`. The other commands are explicit writes. Run them against a live database only with the owner's approval. Migrations run in filename order with a transaction-scoped advisory lock and SHA-256 ledger. The runner hashes normalized LF line endings and accepts previously recorded CRLF digests for identical SQL. An execution failure rolls back schema changes and ledger writes. A successful migration stays applied. Keep applied files immutable and use a new reviewed forward migration or a restored backup to address a problem. Application startup never runs migrations, seeds or resets. Seed uses stable fictional UUIDs and insert-only conflict handling, so re-running it leaves existing tokens, sessions and counter state intact.
 
 ## Secret and network boundaries
 

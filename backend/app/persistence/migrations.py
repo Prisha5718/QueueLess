@@ -31,10 +31,12 @@ def migrate(database: Database) -> int:
             raise StorageUnavailable("The recorded migration sequence does not match the local migration files.")
         changed = 0
         for file in files:
-            data = file.read_bytes()
+            data = file.read_bytes().replace(b"\r\n", b"\n")
             digest = hashlib.sha256(data).hexdigest()
             if file.stem in applied:
-                if applied[file.stem] != digest:
+                # Earlier releases hashed the checkout bytes, including Windows CRLF.
+                legacy_digest = hashlib.sha256(data.replace(b"\n", b"\r\n")).hexdigest()
+                if applied[file.stem] not in {digest, legacy_digest}:
                     raise StorageUnavailable("An applied migration does not match its recorded checksum.")
                 continue
             conn.execute(data.decode(), prepare=False)

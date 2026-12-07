@@ -28,19 +28,27 @@ Milestones 0 through 2 are implemented as of 7 December 2026. Milestones 0 and 1
 - The estimate assumes currently operating shared counters will work on the selected service after finishing their existing assignments.
 - Supabase, persistent concurrency guarantees, authentication and WebSockets are future milestones.
 
-Review the pull request before merging. Milestone 3 awaits separate approval.
+Milestones 2 and 2.1 were merged in PR #2 at `823b38a`.
 
-## Milestone 3 checkpoint
+## Milestone 3 closure review
 
-PR #2 was merged at `823b38a` before this milestone. The PostgreSQL adapter, private schema, checksum-tracked migrations, repeatable fictional seed and Windows integration guide are implemented. Milestone 3 awaits live Supabase verification.
+PostgreSQL persistence, versioned migrations, repeatable fictional seed data and Windows ARM64 support are implemented. PR #3 is prepared for owner review and merge approval.
 
-- **Python:** 26 non-database tests and five PostgreSQL integration tests passed. The full suite also passed on Python 3.11.9. Ruff and Python syntax compilation passed. The existing HTTPX TestClient deprecation warning remains.
-- **Database:** The five integration tests used a disposable loopback PostgreSQL 16.2 instance in Cloud. They covered migration and seed repeatability, schema isolation, lifecycle and FIFO, two independent connection races, rollback after an event write failed, and persistence from a fresh backend process.
-- **Frontend:** TypeScript, Vite build and 390 px / 1440 px Chromium flows passed with the same local PostgreSQL instance. An HTTP token snapshot also retained its token and position across a Uvicorn restart.
-- **Live gate:** The Supabase Session pooler has no verified native TCP route from Cloud. Windows TLS authentication, isolated integration tests, and the live restart check remain pending. No Supabase credentials or schema changes were used in Cloud.
+### Project owner verification on Windows and Supabase
 
+- Native Windows ARM64 with Python 3.11.9, Node.js 24.19.0 and PowerShell 5.1. The owner confirmed MSYS2 CLANGARM64 installation, the PostgreSQL client package, Python dependency installation, `pip check` and native Psycopg import.
+- The Mumbai Supabase Session pooler passed the secure connection check using native ARM64 libpq and the separately stored `prod-ca-2021.crt` trust root. TLS verification remained enabled.
+- The owner ran `.\.venv\Scripts\python.exe -m pytest -m postgres` and reported exactly `5 passed, 26 deselected, 1 warning in 26.04s` against live Supabase. The warning is Starlette's deprecation of HTTPX with TestClient. A test-client migration is a non-blocking maintenance item.
+- Migration reported `Applied migrations: 1.` and seeding reported `Fictional demo catalogs are ready.`
+- The homepage and Northfield College simulator loaded through React on port 3000 and FastAPI in PostgreSQL mode on port 8010. The owner joined Admission enquiries, called the token and started service. After restarting the backend and refreshing, the owner saw the persisted queue data and completed service.
 
-### Windows ARM64 dependency follow-up
+### Codex closure checks
 
-- PyPI has no non-yanked Windows ARM64 wheel for `psycopg-binary`. Native Windows ARM64 now selects the pure-Python Psycopg 3 distribution and uses an externally provided ARM64 libpq. Linux and conventional Windows x64 keep the bundled driver.
-- The Windows guide documents the native MSYS2 client package, a credential-free DLL import check, and a separate x64 emulation fallback. Cross-target wheel resolution and Linux runtime testing verify parts of the setup. A successful native installation on the owner's Windows laptop and live Supabase verification are pending.
+- On Python 3.11.9, 32 tests passed, including six disposable PostgreSQL 16.2 integration tests. The sixth verifies migrations with Windows or Unix line endings, including previously recorded Windows checksums. Actual SQL edits still fail the checksum check. The original migration file was preserved.
+- Ruff lint, Python compilation, TypeScript, Vite and Git whitespace checks passed. The Ruff format check flagged 18 files, with 12 already flagged on `main`. Repository-wide formatting was kept out of this milestone.
+- Fresh Chromium checks verified the salon and college flows at 390 px and 1440 px against disposable PostgreSQL. Previous Cloud verification also checked that the same HTTP token snapshot survived a Uvicorn restart.
+- Local PostgreSQL grants verification confirmed that PUBLIC and simulated Supabase API roles cannot use or create objects in the application schema. Keep `queueless` out of Supabase's Data API exposed schema settings. Live Supabase results above were supplied by the owner.
+
+### Remaining limitations
+
+The repository loads an organization's history and serializes its operations under one lock. That suits demo-sized datasets. Targeted queries, more granular locks, least-privilege database roles, authentication and RBAC remain future work. Operator endpoints are development-only. Milestone 4 awaits separate approval.

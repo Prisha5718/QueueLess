@@ -1,3 +1,4 @@
+import hashlib
 import os
 import subprocess
 import sys
@@ -11,6 +12,7 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 
 from app.main import Settings, create_app
+from app.persistence import migrations
 from app.persistence.database import Database, StorageUnavailable
 from app.persistence.migrations import migrate, seed
 
@@ -183,3 +185,17 @@ def test_migration_checksum_mismatch_is_rejected(ready_db):
         conn.execute("UPDATE schema_migrations SET sha256 = 'unexpected'")
     with pytest.raises(StorageUnavailable, match="checksum"):
         migrate(ready_db)
+
+
+
+def test_migration_accepts_windows_line_endings_and_legacy_ledger(ready_db, monkeypatch, tmp_path):
+    original = migrations.MIGRATIONS / "0001_initial.sql"
+    crlf = original.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    (tmp_path / original.name).write_bytes(crlf)
+    with monkeypatch.context() as patch:
+        patch.setattr(migrations, "MIGRATIONS", tmp_path)
+        assert migrate(ready_db) == 0
+
+    with ready_db.transaction() as conn:
+        conn.execute("UPDATE schema_migrations SET sha256 = %s", (hashlib.sha256(crlf).hexdigest(),))
+    assert migrate(ready_db) == 0

@@ -72,7 +72,7 @@ Use a single backend worker in memory mode. Wait times are estimates and may cha
 
 ## PostgreSQL mode
 
-The default is credential-free memory mode. Set `QLS_STORAGE_MODE=postgres` and supply `QLS_DATABASE_URL` securely to enable persistence. Run the explicit migration and seed commands before using the demos in PostgreSQL mode. See [database architecture](docs/database.md) and [Windows and Supabase verification](docs/windows-postgres.md) for TLS, setup and isolated tests. Live Supabase verification is pending.
+The default is credential-free memory mode. Set `QLS_STORAGE_MODE=postgres` and supply `QLS_DATABASE_URL` securely to enable persistence. Run the explicit migration and seed commands before using the demos in PostgreSQL mode. See [database architecture](docs/database.md) and [Windows and Supabase verification](docs/windows-postgres.md) for TLS, setup and isolated tests. The project owner verified native Windows ARM64 and live Supabase persistence. See [progress](PROGRESS.md) for the evidence.
 
 ## API endpoints
 
@@ -107,4 +107,4 @@ In memory mode, queue data resets when the backend restarts. PostgreSQL mode ret
 
 ## Next milestone
 
-Milestone 3 awaits live PostgreSQL verification on the Supabase Session pooler. See the [roadmap](ROADMAP.md) for later milestones.
+Milestone 3 is prepared for merge review. Milestone 4 covers authentication and authorization and awaits approval. See the [roadmap](ROADMAP.md).

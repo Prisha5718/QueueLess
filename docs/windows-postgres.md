@@ -1,6 +1,6 @@
 # Windows verification against Supabase
 
-These instructions are for Windows PowerShell 5.1, Python 3.11.9 and Node 24.19.0. Use the existing QueueLess development project in Supabase. The owner has already confirmed that Windows can reach the Session pooler on port 5432. A verified TLS connection and successful query are still required. Keep credentials out of commands typed literally, files, GitHub, screenshots and chat. Do not enable terminal transcription or screen sharing while entering them.
+These instructions are for Windows PowerShell 5.1, Python 3.11.9 and Node 24.19.0. Use the existing QueueLess development project in Supabase. The project owner verified this procedure with the Mumbai Session pooler using native Windows ARM64, verified TLS, and the separately stored `prod-ca-2021.crt` trust root. Start each new setup with the connection check. Keep credentials out of commands typed literally, files, GitHub, screenshots and chat. Do not enable terminal transcription or screen sharing while entering them.
 
 ## 1. Check out the feature branch
 
@@ -46,7 +46,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
 & $Python -c "import sysconfig; from psycopg import pq; print(sysconfig.get_platform(), pq.__impl__, pq.version())"
 ```
 
-The expected import output begins with `win-arm64 python` and ends with a numeric libpq version. This confirms that Python can load the native DLL without contacting Supabase. Stop here if import fails. Keep the matching CLANGARM64 DLLs together in their package directory. The published wheel metadata and MSYS2 package definition were checked in Cloud. Actual Windows ARM64 installation and import require confirmation on your computer.
+The expected import output begins with `win-arm64 python` and ends with a numeric libpq version. This confirms that Python can load the native DLL without contacting Supabase. Stop here if import fails. Keep the matching CLANGARM64 DLLs together in their package directory. The project owner successfully installed the dependencies and verified the native import. Repeat the import check when configuring another virtual environment.
 
 If the existing virtual environment is missing or points at a different architecture, create a separate one with your verified native Python. Replace the `$Python` assignment above with the new interpreter path.
 
