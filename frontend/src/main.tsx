@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, Clock3, GraduationCap, HeartPulse, Landmark, ListOrdered, MapPin, Scissors, Search, Ticket, Wrench } from 'lucide-react'
 import { api, ApiError, type Token } from './api'
+import { Simulator } from './Simulator'
 import './styles.css'
 
 const categories = [
@@ -36,7 +37,7 @@ function Header() {
     <Wordmark />
     <nav aria-label="Main navigation">
       <Link to="/">Home</Link><Link to="/#how">How it works</Link>
-      <Link to="/#explore">Explore businesses</Link><Link to="/#business">For businesses</Link>
+      <Link to="/#explore">Explore businesses</Link><Link to="/simulator">Simulator</Link><Link to="/#business">For businesses</Link>
     </nav>
     <div className="nav-actions"><Link to="/login" className="login-link">Login</Link><Link to="/demo" className="button primary small">Get started <ArrowRight size={15} /></Link></div>
   </div></header>
@@ -162,6 +163,7 @@ function Demo() {
     <section>
       <Link to="/" className="text-link"><ArrowLeft size={17} /> Back to home</Link>
       <p className="eyebrow">Interactive demonstration</p><h1>Take a digital token.</h1>
+      <Link to="/simulator" className="text-link">Explore the multi-service simulator <ArrowRight size={17} /></Link>
       <p className="intro">Try the walk-in queue for Studio North, a fictional salon. The queue resets when the backend restarts.</p>
       <div className="demo-status" role="status">{status}{waiting !== null && ` · ${waiting} waiting`}</div>
       <div className="actions">
@@ -196,6 +198,7 @@ function App() {
   return <><a className="skip-link" href="#main">Skip to content</a><Header /><Routes>
     <Route path="/" element={<Landing />} />
     <Route path="/demo" element={<Demo />} />
+    <Route path="/simulator" element={<Simulator />} />
     <Route path="/login" element={<Info title="Login is planned">The current demo uses a random identifier and works without an account.</Info>} />
     <Route path="/privacy" element={<Info title="Demo privacy">The demo stores a random participant identifier and token ID in this tab. Queue state lives in server memory until the backend restarts. Please use the demo without submitting personal information.</Info>} />
     <Route path="*" element={<Info title="Page not found">Return home using the navigation or open the queue demo.</Info>} />

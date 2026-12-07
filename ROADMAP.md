@@ -1,12 +1,12 @@
 # QueueLess development roadmap
 
-Milestones 0 and 1 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
+Milestones 0 through 2 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
 
 | Milestone and objective | Prerequisites | Scope and deliverables | Technologies | Acceptance and verification | Non-goals |
 | --- | --- | --- | --- | --- | --- |
 | 0 · Establish project foundation | Existing QueueLess checkout | Inspect environment and write contributor rules, specification, roadmap, progress and architecture decision | Git, Markdown, Mermaid | Review files against the brief and inspect Git status and diff | New remote, system-wide setup |
 | 1 · Ship a working starter | 0 | Health and Swagger, landing page, development queue demo, API client, settings and tests | FastAPI, Pydantic, React, TypeScript, Vite, Tailwind, React Router, Pytest | Pass tests, typecheck and build. Verify join, position, wait, refresh and cancel in desktop and mobile Chromium | Persistence, auth, operators and deployment |
-| 2 · Implement the core queue engine | 1 and approval | Complete domain models, FIFO, numbering, lifecycle rules, counter assignment, wait and position | Python, Pytest | Unit-test state transitions, ordering, no counters and assignment behavior | Remote persistence or operator UI |
+| 2 · Implement the core queue engine | 1 and approval | Complete domain models, FIFO, numbering, lifecycle rules, counter assignment, wait and position, interactive college simulator | Python, FastAPI, Pytest, React | Verify state transitions, concurrent dispatch and the browser lifecycle | Remote persistence or production operator UI |
 | 3 · Persist queues safely | 2, approval and user-provisioned Supabase project | Versioned SQL, data repository, secure connection, constraints and transactional join/dispatch | Supabase PostgreSQL, SQL, Python | Test clean migrations, retries, concurrency and restart durability | Production auth or cloud launch |
 | 4 · Add identity and access control | 3 and configured Supabase Auth | Registration, login/logout, profiles, token verification, role permissions and isolation | Supabase Auth, FastAPI security, React Router | Test expired credentials, horizontal tenant boundaries and allowed role access | Business onboarding UI |
 | 5 · Enable business configuration | 4 | Business admin UI and APIs for organizations, branches, services, counters, employees and policies | FastAPI, React, PostgreSQL | Verify tenant-scoped permissions and business configuration workflows | Public onboarding and operator dispatch |

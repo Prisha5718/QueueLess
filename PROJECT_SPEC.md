@@ -1,6 +1,6 @@
 # QueueLess product specification
 
-The approved starter scope is Milestones 0 and 1. The broader requirements below describe the product vision and future scope. Current behavior is tracked in PROGRESS.md.
+The approved starter scope is Milestones 0 through 2. The broader requirements below describe the product vision and future scope. Current behavior is tracked in PROGRESS.md.
 
 ## 3. Project identity
 

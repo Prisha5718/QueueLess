@@ -14,19 +14,19 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
     response = await fetch(baseUrl + path, { ...init, signal: AbortSignal.timeout(8000) })
   } catch {
     throw new ApiError('The API is unavailable. Check that the backend is running and try again.', 0)
   }
-  const body = await response.json().catch(() => null)
-  if (response.status >= 500 || !body) {
+  const body = await response.json().catch(() => undefined)
+  if (response.status >= 500 || body === undefined) {
     throw new ApiError('The API is unavailable. Check that the backend is running and try again.', response.status)
   }
   if (!response.ok) {
-    throw new ApiError(typeof body.detail === 'string' ? body.detail : 'The request failed.', response.status)
+    throw new ApiError(typeof body?.detail === 'string' ? body.detail : 'The request failed.', response.status)
   }
   return body as T
 }
