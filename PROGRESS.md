@@ -53,11 +53,21 @@ PostgreSQL persistence, versioned migrations, repeatable fictional seed data and
 
 The repository loads an organization's history and serializes its operations under one lock. That suits demo-sized datasets. Targeted queries, more granular locks, least-privilege database roles, authentication and RBAC remain future work. Operator endpoints are development-only. Milestone 4 awaits separate approval.
 
-## Milestone 4 implementation checkpoint
+## Milestone 4 closure review
 
-Milestone 3 merged in PR #3 at `dd10d39d0898823f6ec646d3d7f653ec7a49527d`. Milestone 4 implements Supabase email/password Auth, email confirmation, session restoration and renewal, PostgreSQL organization roles, and protected queue operations. Public demos retain their separately scoped development data.
+Milestone 3 merged in PR #3 at `dd10d39d`. Milestone 4 adds Supabase Auth, PostgreSQL organization roles, and protected queue operations. PR #4 awaits the owner's merge decision.
 
-- **Backend:** The 32-test baseline passed. The final suite passed 38 tests with Python 3.11.9, including nine against disposable PostgreSQL. Local signing fixtures covered key rotation, token rejection and the legacy provider verification path. PostgreSQL tests covered profile initialization races, role and resource boundaries, demo isolation and migration of Milestone 3 data. Ruff and Python compilation passed. The Starlette TestClient deprecation remains.
-- **Frontend:** TypeScript and Vite passed. Chromium at 390 px and 1440 px covered signup feedback, sign-in, restored and refreshed sessions, role-denied views, logout, and both demo flows. Auth used an intercepted provider fixture with signed JWTs and the real local API and database. Hosted Supabase Auth and email delivery remain unverified.
-- **Compatibility:** PyPI wheel selection for the added Python cryptography dependencies succeeded for CPython 3.11 on Windows ARM64. Local Linux testing cannot verify Windows native execution.
-- **Pending owner verification:** Check the project's signing mode, configure email confirmation and the redirect URL, apply migration 0002 after approval, and verify the live roles and demo boundaries. See [Authentication and organization access](docs/authentication.md). The draft PR awaits live verification and merge approval.
+### Owner-verified on Windows ARM64 and live Supabase
+
+- Installed backend Auth and frontend dependencies, verified PostgreSQL connectivity, and applied migration `0002_identity_access.sql`.
+- Configured ES256/JWKS, registered a real user, confirmed the verification email and verified the authentication redirect and automatic session. Verified session restoration after refresh, logout and manual email/password login.
+- Verified zero initial organization memberships. Created a private test organization, bootstrapped its first administrator using the trusted CLI, and confirmed HTTP 200 from `GET /api/v1/me` and the protected Organization admin page.
+
+### Verified independently in Codex
+
+- All 39 tests passed on Python 3.11.9, including ten disposable PostgreSQL integration tests. Local Auth fixtures covered signed JWT validation and key rotation. Role tests covered customer token ownership, assigned counters and branch restrictions, administrator permissions, cross-organization denial, demo isolation, and Milestone 3 migration compatibility.
+- Closure fixed an administrator provisioning edge case. A create request with an existing organization UUID and a different name now fails before granting access. The existing organization and its memberships stay intact.
+- Ruff lint, Python compilation, TypeScript checking, production builds and Git whitespace checks passed. There is no frontend lint script. Chromium passed at 390 px and 1440 px using an intercepted Auth provider and the disposable API and database. Both public demos passed.
+- The Starlette HTTPX TestClient deprecation remains. One run also emitted a Pydantic alias metadata warning during a concurrent FastAPI test.
+
+Live multi-user RBAC and private counter assignment remain pending. These are covered by automation only. The owner chose to defer further hosted test accounts. The live database remains owner-managed. Milestone 5 awaits separate approval.

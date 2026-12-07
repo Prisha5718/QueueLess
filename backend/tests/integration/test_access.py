@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.auth.access import provision_admin
 from app.engine.catalog import catalog_id
-from app.engine.models import MissingRecord
+from app.engine.models import MissingRecord, QueueConflict
 from app.main import Settings, create_app
 from app.persistence import migrations
 
@@ -186,3 +186,17 @@ def test_migration_preserves_milestone_three_tokens(database, monkeypatch, tmp_p
     with database.transaction() as conn:
         assert conn.execute("SELECT status FROM tokens WHERE id = %s", (token,)).fetchone()["status"] == "waiting"
         assert conn.execute("SELECT is_demo FROM organizations WHERE id = %s", (salon,)).fetchone()["is_demo"]
+
+
+
+def test_admin_bootstrap_rejects_conflicting_organization_name(database, identity_server):
+    app, headers = identity_server
+    owner, candidate, organization = uuid4(), uuid4(), uuid4()
+    with TestClient(app) as client:
+        for subject in (owner, candidate):
+            assert client.get("/api/v1/me", headers=headers(subject)).status_code == 200
+        provision_admin(database, organization, owner, "Existing organization")
+        provision_admin(database, organization, owner, "Existing organization")
+        with pytest.raises(QueueConflict, match="different name"):
+            provision_admin(database, organization, candidate, "Intended new organization")
+        assert client.get("/api/v1/me", headers=headers(candidate)).json()["memberships"] == []

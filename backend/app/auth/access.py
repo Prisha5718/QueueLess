@@ -115,8 +115,11 @@ def provision_admin(database: Database, organization: UUID, user: UUID, name: st
                 """INSERT INTO organizations (id, name, description, active)
                    VALUES (%s, %s, '', true) ON CONFLICT (id) DO NOTHING""", (organization, name),
             )
-        if not conn.execute(
-            "SELECT 1 FROM organizations WHERE id = %s AND NOT is_demo AND active FOR UPDATE", (organization,),
-        ).fetchone():
+        record = conn.execute(
+            "SELECT name FROM organizations WHERE id = %s AND NOT is_demo AND active FOR UPDATE", (organization,),
+        ).fetchone()
+        if record is None:
             raise MissingRecord("Active private organization not found.")
+        if name is not None and record["name"] != name:
+            raise QueueConflict("The organization ID already belongs to a different name.")
         change_membership(conn, organization, user, Role.ADMIN, True)

@@ -3,7 +3,7 @@ import argparse
 from uuid import UUID
 
 from .auth.access import provision_admin
-from .engine.models import MissingRecord
+from .engine.models import MissingRecord, QueueConflict
 from .main import Settings
 from .persistence.database import Database, StorageUnavailable
 from .persistence.migrations import migrate, seed
@@ -33,7 +33,7 @@ def main() -> int:
         else:
             provision_admin(database, args.organization, args.user, args.create_organization_name)
             print("Organization administrator provisioned.")
-    except (StorageUnavailable, MissingRecord) as error:
+    except (StorageUnavailable, MissingRecord, QueueConflict) as error:
         print(error)
         return 1
     return 0

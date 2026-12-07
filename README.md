@@ -111,4 +111,4 @@ In memory mode, queue data resets when the backend restarts. PostgreSQL mode ret
 
 ## Next milestone
 
-Milestone 3 merged through PR #3. Milestone 4 implements authentication and authorization and awaits live owner verification. See the [roadmap](ROADMAP.md).
+Milestone 3 merged through PR #3. Milestone 4 has passed local closure checks and owner verification of live Auth and initial administrator provisioning. Live multi-user RBAC and private counter assignment remain pending. PR #4 awaits merge approval. See the [roadmap](ROADMAP.md).
