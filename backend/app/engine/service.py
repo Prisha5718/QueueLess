@@ -213,6 +213,13 @@ class QueueEngine:
         with self.store.lock:
             return self._summary(require(self.store.services, service_id, "Service"))
 
+    def queue_snapshot(self, service_id: UUID, token_id: UUID | None) -> tuple[ServiceSummary, TokenView | None]:
+        with self.store.lock:
+            service = require(self.store.services, service_id, "Service")
+            token = self.store.tokens.get(token_id) if token_id else None
+            view = self._view(token, self.clock()) if token and token.service_id == service_id else None
+            return self._summary(service), view
+
     def _counter_view(self, counter: Counter) -> CounterView:
         return counter, self.store.tokens.get(counter.token_id) if counter.token_id else None
 

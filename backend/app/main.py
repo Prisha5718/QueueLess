@@ -49,6 +49,12 @@ class TokenResponse(BaseModel):
     estimated_wait_minutes: int | None
 
 
+class SalonSnapshot(BaseModel):
+    waiting: int
+    counters: int
+    token: TokenResponse | None
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     app = FastAPI(title="QueueLess", version="0.1.0")
@@ -98,6 +104,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 waiting=queue.waiting_count(),
                 counters=queue.counters,
                 service_minutes=queue.service_minutes,
+            )
+
+        @app.get("/api/v1/demo/queue/snapshot")
+        def salon_snapshot(token_id: UUID4 | None = None) -> SalonSnapshot:
+            waiting, token = queue.snapshot(token_id)
+            return SalonSnapshot(
+                waiting=waiting, counters=queue.counters,
+                token=TokenResponse.model_validate(token, from_attributes=True) if token else None,
             )
 
         @app.post("/api/v1/demo/queue/join", response_model=TokenResponse, status_code=201)

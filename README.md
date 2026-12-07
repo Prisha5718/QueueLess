@@ -9,6 +9,8 @@ People in physical queues often have to stay nearby without knowing when they wi
 - React, TypeScript, Vite and Tailwind CSS render the landing page and interactive demo.
 - FastAPI validates requests and serves a single-process Python queue. The Vite development and preview servers proxy `/api` to the backend.
 - The demo can join, look up, refresh and cancel digital tokens. Refresh retrieves the current server state on demand.
+- The shared digital token card shows the service, lifecycle status and relevant instructions. Waiting tokens show position, customers ahead and an approximate wait.
+- The salon reads the total waiting count and customer token in one snapshot. The total includes all waiting tokens, including the current customer; position #1 and an estimated wait of zero are valid when an eligible counter is idle.
 - The college simulator serves four fictional services with four counters and supports calling, starting, completing, cancelling and marking a no-show. Monitoring displays live backend counts and activity on manual refresh and after actions.
 - [Core queue engine](docs/queue-engine.md), [Architecture](docs/architecture-overview.md), [API](docs/api.md), [learning notes](docs/learning-notes.md), [product spec](PROJECT_SPEC.md), [roadmap](ROADMAP.md) and [progress](PROGRESS.md).
 
@@ -64,7 +66,7 @@ npm run dev
 
 Open the landing page at `http://localhost:3000`, the live demo at `http://localhost:3000/demo`, the college simulator at `http://localhost:3000/simulator`, or Swagger UI at `http://localhost:8010/docs`. The health endpoint is at `http://localhost:8010/api/v1/health`.
 
-Use a single backend worker. Defaults work for local development. For overrides, copy each app's `.env.example` to `.env` in that app's directory. `VITE_API_BASE_URL` is exposed to the browser and must contain only a public path or URL. Change `QLS_API_PROXY_TARGET` if the backend uses another address. Use localhost or HTTPS for the demo because the browser generates cryptographically random UUIDs.
+Use a single backend worker. Wait times are estimates and may change as counters or queues change. Defaults work for local development. For overrides, copy each app's `.env.example` to `.env` in that app's directory. `VITE_API_BASE_URL` is exposed to the browser and must contain only a public path or URL. Change `QLS_API_PROXY_TARGET` if the backend uses another address. Use localhost or HTTPS for the demo because the browser generates cryptographically random UUIDs.
 
 ## API endpoints
 
@@ -74,6 +76,7 @@ Use a single backend worker. Defaults work for local development. For overrides,
 | GET | `/docs` | Swagger UI |
 | GET | `/api/v1/health` | Application, environment and database configuration status |
 | GET | `/api/v1/demo/queue` | Demo queue and counter summary |
+| GET | `/api/v1/demo/queue/snapshot` | Queue summary and optional customer token from the same snapshot |
 | POST | `/api/v1/demo/queue/join` | Join using a random participant UUID and receive a token |
 | GET | `/api/v1/demo/tokens/{token_id}` | Refresh token state, queue position and estimated wait |
 | POST | `/api/v1/demo/tokens/{token_id}/cancel` | Cancel a waiting token |

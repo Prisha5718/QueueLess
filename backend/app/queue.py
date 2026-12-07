@@ -29,6 +29,10 @@ class DemoQueue:
     def waiting_count(self) -> int:
         return self.engine.service(self.service_id).waiting
 
+    def snapshot(self, token_id: UUID | None) -> tuple[int, Token | None]:
+        summary, view = self.engine.queue_snapshot(self.service_id, token_id)
+        return summary.waiting, legacy_token(view) if view else None
+
     def join(self, participant_id: UUID) -> Token:
         return legacy_token(self.engine.join(self.service_id, participant_id))
 

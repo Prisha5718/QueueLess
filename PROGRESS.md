@@ -1,6 +1,6 @@
 # QueueLess progress
 
-Milestones 0 through 2 are implemented as of 7 December 2026. Milestones 0 and 1 were merged in GitHub PR #1 at `5c259a6`. Milestone 2 is a local feature branch awaiting visual review and publication approval.
+Milestones 0 through 2 are implemented as of 7 December 2026. Milestones 0 and 1 were merged in GitHub PR #1 at `5c259a6`. The project owner reviewed Milestone 2 in Cloud Desktop, manually tested its customer and operator workflows, and approved publishing Milestone 2 with the 2.1 refinements. The feature branch targets `main` for review.
 
 ## Delivered
 
@@ -8,6 +8,7 @@ Milestones 0 through 2 are implemented as of 7 December 2026. Milestones 0 and 1
 - Added independent service queues, multi-organization and branch catalog support, counter reservations and the complete six-state token lifecycle.
 - Added a heap-based wait estimate, bounded recent activity, status counters and service sessions.
 - Added a development-only college simulator with customer, operator and monitoring views.
+- Refined the shared token card, customer service selection, operator actions, monitoring, and responsive spacing. Added a single salon snapshot so the waiting total and token position describe the same point in time.
 - Documented the state machines, queue and counter APIs, estimates, transaction boundary and database migration plan.
 
 ## Verified
@@ -15,10 +16,10 @@ Milestones 0 through 2 are implemented as of 7 December 2026. Milestones 0 and 1
 | Check | Result |
 | --- | --- |
 | Baseline | All 12 existing tests passed and remain unchanged. |
-| Backend | All 23 tests passed. Ruff and syntax compilation passed. Starlette emitted one HTTPX TestClient deprecation warning. |
+| Backend | All 24 tests passed, including the new salon snapshot regression. Ruff and syntax compilation passed. Starlette still supports the installed HTTPX test client and emits a deprecation warning recommending a different package. Test dependencies remain pinned. |
 | Frontend | TypeScript and the Vite production build passed. |
-| Cloud Chromium | At 1440px and 390px, verified landing navigation, two independent queues and counters, full service lifecycle, no-show, cancellation, counter availability controls, live monitoring, token refresh, invalid operations, empty queues and unavailable API handling. |
-| Compatibility | The original salon demo passed the desktop and mobile join, wait, refresh, cancellation and unavailable-API checks. |
+| Cloud Chromium | At 390, 768, 1024 and 1440 px, verified landing navigation, two independent queues and counters, full service lifecycle, no-show, cancellation, counter availability controls, live monitoring, token refresh, invalid operations, empty queues and unavailable API handling. |
+| Compatibility | At all four widths, the salon demo verified join, cancellation, heading spacing, and a live position #1 with two waiting customers and a zero-minute estimate. The simulator also verified keyboard selection, visible focus, confirmation dismissal, and the unavailable estimate with no eligible counter operating. |
 
 ## Preview and limitations
 
@@ -27,4 +28,4 @@ Milestones 0 through 2 are implemented as of 7 December 2026. Milestones 0 and 1
 - The estimate assumes currently operating shared counters will work on the selected service after finishing their existing assignments.
 - Supabase, persistent concurrency guarantees, authentication and WebSockets are future milestones.
 
-Review the simulator before approving publication. Milestone 3 awaits separate approval.
+Review the pull request before merging. Milestone 3 awaits separate approval.

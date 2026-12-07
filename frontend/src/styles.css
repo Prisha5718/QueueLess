@@ -28,7 +28,6 @@ nav, .login-link { font-weight: 600; font-size: 14px; }
 nav a:hover, .login-link:hover, .text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .actions { flex-wrap: wrap; gap: 12px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 13px 19px; min-height: 48px; border-radius: 9px; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .18s; }
-.button:disabled { opacity: .6; cursor: wait; }
 .primary { background: var(--teal); color: white; }
 .primary:hover { background: #064d43; }
 .outline { border: 1px solid #b6c9c1; background: #fff; }
@@ -51,9 +50,6 @@ small { font-size: 12px; color: var(--muted); }
 .tile-icon { width: 43px; height: 43px; border-radius: 10px; display: inline-grid; place-items: center; background: #e3f2e8; color: var(--teal); flex-shrink: 0; }
 .token-number { margin-top: 18px; padding-top: 17px; border-top: 1px dashed #ccd9d0; justify-content: space-between; }
 .token-number strong { font-size: clamp(25px, 4vw, 37px); line-height: 1.15; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
-.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 750; color: #075444; background: #e2f3e8; padding: 6px 9px; border-radius: 20px; white-space: nowrap; }
-.pill span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.pill.cancelled { color: #7a3834; background: #f9e7e3; }
 .token-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
 .token-metrics > div { background: #f0f5f0; padding: 10px; border-radius: 9px; }
 .token-metrics dt { color: var(--muted); font-size: 11px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
@@ -126,4 +122,32 @@ footer { background: #fff; border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
+}
+
+/* Shared token states and queue details */
+.button:disabled { opacity: 1; cursor: default; background: #edf0ed; color: #566763; border: 1px solid #d0dad2; }
+.button:not(:disabled) { min-height: 44px; }
+.nav > nav { justify-content: center; gap: clamp(10px, 1.6vw, 24px); }
+.token-badge { display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 20px; white-space: nowrap; font-size: 12px; font-weight: 750; }
+.status-waiting { background: #e9eeeb; color: #354f49; }
+.status-called { background: #fff0cc; color: #724600; }
+.status-in_service { background: #e4efff; color: #204e7a; }
+.status-completed { background: #dcefe2; color: #145642; }
+.status-cancelled, .status-no_show { background: #f6e5e2; color: #80352e; }
+.digital-token:not(.token-example) { width: min(100%, 475px); }
+.digital-token:not(.token-example) .token-number strong { font-size: clamp(33px, 5vw, 48px); }
+.digital-token:not(.token-example) .token-metrics { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+.token-metrics dt { font-size: 12px; }
+.token-business .token-location { display: flex; align-items: center; gap: 3px; margin-top: 3px; }
+.token-instruction, .token-counter { color: var(--muted); margin-top: 13px; font-size: 14px; line-height: 1.5; }
+.token-counter strong { display: block; color: var(--ink); }
+.demo-summary { display: flex; gap: 10px; flex-wrap: wrap; }
+.demo-summary > div { min-width: 135px; padding: 9px 13px; background: #e8f1e9; border-radius: 8px; }
+.demo-summary dt, .demo-summary-note { color: var(--muted); font-size: 13px; }
+.demo-summary dd { font-size: 21px; font-weight: 800; }
+.demo-summary-note { margin-block: 9px 16px; }
+.demo-simulator-link { margin-top: 24px; }
+@media (max-width: 900px) {
+  .nav > nav { justify-content: flex-start; }
+  .nav > nav a { display: inline-flex; align-items: center; min-height: 34px; }
 }

@@ -13,6 +13,7 @@ type AssignedToken = {
 }
 
 export type SimulatorToken = AssignedToken & {
+  counter_id: string | null
   position: number | null
   estimated_wait_minutes: number | null
 }

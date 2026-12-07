@@ -7,11 +7,14 @@ The API runs by default on port 8010. Swagger UI lives at `/docs` and OpenAPI at
 | `GET /` | App name and service links |
 | `GET /api/v1/health` | Name, status, version, environment and database configuration status |
 | `GET /api/v1/demo/queue` | Fictional business, waiting count, active counters and service-time assumption |
+| `GET /api/v1/demo/queue/snapshot?token_id={uuid}` | Waiting count, counter count and optional token computed under one lock |
 | `POST /api/v1/demo/queue/join` | 201 with a token, given a JSON body with a random UUIDv4 `participant_id` |
 | `GET /api/v1/demo/tokens/{token_id}` | Current position, approximate wait and lifecycle state |
 | `POST /api/v1/demo/tokens/{token_id}/cancel` | Terminal cancelled state |
 
 Error responses include a string `detail`. Unknown tokens return 404, duplicate joins and disallowed transitions return 409, and invalid data returns 422. Cancelled tokens have null position and wait. A waiting token has a null wait if no counter is available. Demo routes exist only in development and test environments.
+
+The snapshot takes an optional UUIDv4 query parameter. It returns a null token if the ID is absent or no longer exists. The total waiting count includes the requested token while it is waiting. Position counts only the token’s place in FIFO order. With an eligible idle counter, a zero-minute estimate can occur while the token is still waiting.
 
 ## College simulator
 
