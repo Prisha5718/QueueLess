@@ -52,10 +52,7 @@ class OperatorCall(CallRequest):
 
 
 def protected_router(database: Database | None, verifier: SupabaseVerifier | None) -> APIRouter:
-    def private_response(response: Response) -> None:
-        response.headers["Cache-Control"] = "no-store"
-
-    router = APIRouter(prefix="/api/v1", tags=["Authenticated QueueLess"], dependencies=[Depends(private_response)])
+    router = APIRouter(prefix="/api/v1", tags=["Authenticated QueueLess"])
 
     def current_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> Identity:
         if credentials is None:
@@ -179,22 +176,40 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
                 return admin_workspace(conn, org, engine)
 
     @router.post("/organizations/{organization_id}/admin/branches", status_code=201)
+    def create_branch(organization_id: UUID, request: BranchInput, user: User) -> UUID:
+        return write_branch(organization_id, request, user, None)
+
     @router.put("/organizations/{organization_id}/admin/branches/{identifier}")
-    def branch(organization_id: UUID, request: BranchInput, user: User, identifier: UUID | None = None) -> UUID:
+    def update_branch(organization_id: UUID, identifier: UUID, request: BranchInput, user: User) -> UUID:
+        return write_branch(organization_id, request, user, identifier)
+
+    def write_branch(organization_id: UUID, request: BranchInput, user: Identity, identifier: UUID | None) -> UUID:
         with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, _):
             with postgres_engine(conn, org) as engine:
                 return save_branch(conn, engine, org.id, request, identifier)
 
     @router.post("/organizations/{organization_id}/admin/services", status_code=201)
+    def create_service(organization_id: UUID, request: ServiceInput, user: User) -> UUID:
+        return write_service(organization_id, request, user, None)
+
     @router.put("/organizations/{organization_id}/admin/services/{identifier}")
-    def service(organization_id: UUID, request: ServiceInput, user: User, identifier: UUID | None = None) -> UUID:
+    def update_service(organization_id: UUID, identifier: UUID, request: ServiceInput, user: User) -> UUID:
+        return write_service(organization_id, request, user, identifier)
+
+    def write_service(organization_id: UUID, request: ServiceInput, user: Identity, identifier: UUID | None) -> UUID:
         with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, _):
             with postgres_engine(conn, org) as engine:
                 return save_service(conn, engine, request, identifier)
 
     @router.post("/organizations/{organization_id}/admin/counters", status_code=201)
+    def create_counter(organization_id: UUID, request: CounterInput, user: User) -> UUID:
+        return write_counter(organization_id, request, user, None)
+
     @router.put("/organizations/{organization_id}/admin/counters/{identifier}")
-    def counter(organization_id: UUID, request: CounterInput, user: User, identifier: UUID | None = None) -> UUID:
+    def update_counter(organization_id: UUID, identifier: UUID, request: CounterInput, user: User) -> UUID:
+        return write_counter(organization_id, request, user, identifier)
+
+    def write_counter(organization_id: UUID, request: CounterInput, user: Identity, identifier: UUID | None) -> UUID:
         with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, _):
             with postgres_engine(conn, org) as engine:
                 return save_counter(conn, engine, request, identifier)
@@ -210,7 +225,7 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
             if user_id == user.id:
                 raise denied()
             change_membership(conn, organization_id, user_id, Role(request.role), request.enabled)
-        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+        return Response(status_code=204)
 
     @router.put("/organizations/{organization_id}/operators/{user_id}/assignments", status_code=204)
     def assignment(organization_id: UUID, user_id: UUID, request: AssignmentChange, user: User) -> Response:
@@ -218,6 +233,6 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
             if user_id == user.id:
                 raise denied()
             change_assignment(conn, organization_id, user_id, request.branch_id, request.counter_id, request.enabled)
-        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+        return Response(status_code=204)
 
     return router

@@ -23,7 +23,7 @@ export function StaffDashboard<T>({ role, children }: {
     {error && <div role="alert">{error} <button className="button outline" onClick={retry}>Retry</button></div>}
     {profile && !organizations.length && <p>This area requires an explicit {role === 'operator' ? 'operator' : 'administrator'} membership.</p>}
     {profile && session && organizations.length > 0 &&
-      <StaffOrganizations<T> key={profile.id} organizations={organizations} token={session.access_token}
+      <StaffOrganizations<T> key={profile.id + ':' + role} organizations={organizations} token={session.access_token}
         endpoint={role === 'operator' ? '/operator' : '/admin'}>
         {(data, busy, mutate) => children(data, busy, mutate, profile.id)}
       </StaffOrganizations>}
@@ -83,12 +83,12 @@ function StaffWorkspace<T>({ organization, token, endpoint, children }: {
           actionError = failure.message
         }
       }
+      if (controller.signal.aborted) return
       const next = await api<T>(endpoint)
-      if (!controller.signal.aborted) {
-        setData(next)
-        setError(actionError)
-        if (action && !actionError) setNotice('Changes saved.')
-      }
+      if (controller.signal.aborted) return
+      setData(next)
+      setError(actionError)
+      if (action && !actionError) setNotice('Changes saved.')
     } catch (failure) {
       if (!controller.signal.aborted) {
         setData(null)

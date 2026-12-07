@@ -98,3 +98,10 @@ Milestone 5 merged in PR #5 at `583e0a4`. Milestone 6 adds private staff workspa
 Verified with 44 backend tests, including 15 disposable PostgreSQL tests. Ruff, Python compilation, TypeScript, Vite production build and Git whitespace checks passed. The suite emitted the Starlette TestClient deprecation and an intermittent Pydantic alias warning in an existing concurrent test. No frontend lint script is configured.
 
 Chromium passed at 390 px and 1440 px with simulated Auth and disposable PostgreSQL. It exercised administration and catalog setup, member grants and assignments, customer join, operator dispatch and service, customer history, administrator totals, cancellation, no-show, availability, role denial, assignment revocation and both public demos. It also checked organization and account changes, access-denial recovery, keyboard focus, overflow and console errors.
+
+### Milestone 6 closure review
+
+- Separated catalog create and update routes so a create request cannot select an existing row through its query string. Private errors now carry the same no-store header as successful private responses.
+- Staff workspaces reset when the role changes and suppress follow-up reads and feedback after cancellation. The verified profile remains the access-token boundary.
+- The complete suite passed with 46 tests, including 17 disposable PostgreSQL integration tests. Added coverage for private error caching, catalog route separation, and handing off an in-service token while revoking assignment and operator access from a user who retains the customer role.
+- Fresh Chromium runs at 390 px and 1440 px repeated the complete local three-role workflow and both demos. Additional checks exercised a delayed response during organization switching, session renewal on reload, and preserving form values after a conflict. Hosted verification remains deferred.

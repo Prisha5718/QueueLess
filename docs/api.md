@@ -70,7 +70,7 @@ The existing organization service-join and token cancellation routes remain the 
 
 ## Operator and administrator workspaces
 
-Paths below are relative to `/api/v1/organizations/{organization_id}`. All require a verified Bearer token, explicit role membership and a private active organization. Successful responses use `Cache-Control: no-store`.
+Paths below are relative to `/api/v1/organizations/{organization_id}`. All require a verified Bearer token, explicit role membership and a private active organization. Private responses use `Cache-Control: no-store`, including authorization, validation, and conflict errors.
 
 | Method | Path | Scope and response |
 | --- | --- | --- |

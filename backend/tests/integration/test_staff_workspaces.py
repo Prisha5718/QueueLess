@@ -143,3 +143,61 @@ def test_admin_catalog_membership_and_safe_assignment_changes(staff):
     assert data["tokens"]["completed"] == 1
     assert not any(item["user_id"] == str(users["unassigned"]) for item in data["assignments"])
     assert client.get(f"{route}/customer", headers=auth["customer"]).json()["history"][0]["id"] == issued
+
+
+def test_staff_cache_controls_and_create_update_boundaries(staff):
+    client, catalog, _, auth = staff
+    route = f"/api/v1/organizations/{catalog.organization}"
+    admin = auth["admin"]
+    for response, status in (
+        (client.get(f"{route}/admin"), 401),
+        (client.get(f"{route}/operator", headers=auth["customer"]), 403),
+        (client.get(f"{route}/admin", headers={"Authorization": "Bearer invalid"}), 401),
+        (client.get(f"{route}/admin", headers=auth["operator"]), 403),
+        (client.put(f"{route}/admin/branches/{uuid4()}", headers=admin, json={"name": "Missing"}), 404),
+        (client.post(f"{route}/admin/branches", headers=admin, json={"name": " "}), 422),
+    ):
+        assert response.status_code == status
+        assert response.headers["cache-control"] == "no-store"
+
+    response = client.post(f"{route}/admin/branches?identifier={catalog.main.branch}",
+                           headers=admin, json={"name": "New reception"})
+    assert response.status_code == 201
+    assert response.json() != str(catalog.main.branch)
+    branches = client.get(f"{route}/admin", headers=admin).json()["branches"]
+    assert next(b["name"] for b in branches if b["id"] == str(catalog.main.branch)) == "Central branch"
+    assert "no-store" not in client.get("/api/v1/demo/queue").headers.get("cache-control", "")
+
+
+def test_revoking_assignment_or_membership_during_service(staff, database):
+    client, catalog, users, auth = staff
+    route = f"/api/v1/organizations/{catalog.organization}"
+    counter = f"{route}/counters/{catalog.main.counter}"
+    operator = auth["operator"]
+    admin = auth["admin"]
+    with database.transaction() as conn:
+        change_membership(conn, catalog.organization, users["operator"], Role.CUSTOMER, True)
+    join = client.post(f"{route}/services/{catalog.main.service}/join", headers=auth["customer"])
+    assert join.status_code == 201
+    token = join.json()["id"]
+    payload = {"service_id": str(catalog.main.service), "expected_token_id": token}
+    assert client.post(f"{counter}/call-next", headers=operator, json=payload).status_code == 200
+    assert client.post(f"{counter}/service/start", headers=operator, json={"token_id": token}).status_code == 200
+    scope = {"branch_id": str(catalog.main.branch), "counter_id": str(catalog.main.counter)}
+    assignment = f"{route}/operators/{users['operator']}/assignments"
+    replacement = f"{route}/operators/{users['unassigned']}/assignments"
+    revoke = {"role": "operator", "enabled": False}
+    membership = f"{route}/members/{users['operator']}"
+    assert client.put(assignment, headers=admin, json={**scope, "enabled": False}).status_code == 409
+    blocked = client.put(membership, headers=admin, json=revoke)
+    assert blocked.status_code == 409
+    assert blocked.headers["cache-control"] == "no-store"
+    assert client.put(replacement, headers=admin, json={**scope, "enabled": True}).status_code == 204
+    assert client.put(assignment, headers=admin, json={**scope, "enabled": False}).status_code == 204
+    assert client.get(f"{route}/operator", headers=operator).json()["counters"] == []
+    assert client.post(f"{counter}/service/complete", headers=operator, json={"token_id": token}).status_code == 403
+    assert client.put(membership, headers=admin, json=revoke).status_code == 204
+    assert client.get(f"{route}/operator", headers=operator).status_code == 403
+    assert client.get(f"{route}/customer", headers=operator).status_code == 200
+    assert client.post(f"{counter}/service/complete", headers=auth["unassigned"],
+                       json={"token_id": token}).status_code == 200
