@@ -70,6 +70,10 @@ Open the landing page at `http://localhost:3000`, the live demo at `http://local
 
 Use a single backend worker in memory mode. Wait times are estimates and may change as counters or queues change. Defaults work for local development. For overrides, copy each app's `.env.example` to `.env` in that app's directory. `VITE_API_BASE_URL` is exposed to the browser and must contain only a public path or URL. Change `QLS_API_PROXY_TARGET` if the backend uses another address. Use localhost or HTTPS for the demo because the browser generates cryptographically random UUIDs.
 
+## Customer dashboard
+
+Sign in and open **Customer** from your account, or visit `/account/customer`. An organization customer membership is required. Choose an organization, branch and service, then join, refresh or cancel your token. The dashboard separates active tokens from the latest 25 previous tokens. Updates are manual, and the dashboard reloads queue and token state after a join or cancellation conflict. See the [customer verification procedure](docs/authentication.md#verify-the-customer-dashboard-on-windows-arm64).
+
 ## Accounts and organization access
 
 Supabase Auth supplies email/password identities. QueueLess uses private PostgreSQL memberships and counter assignments to authorize protected endpoints. Public demos continue working without credentials. See [authentication and organization access](docs/authentication.md) for setup, role permissions and the live verification gate.
@@ -111,4 +115,4 @@ In memory mode, queue data resets when the backend restarts. PostgreSQL mode ret
 
 ## Next milestone
 
-Milestone 3 merged through PR #3. Milestone 4 has passed local closure checks and owner verification of live Auth and initial administrator provisioning. Live multi-user RBAC and private counter assignment remain pending. PR #4 awaits merge approval. See the [roadmap](ROADMAP.md).
+Milestone 3 merged through PR #3. Milestone 4 has passed local closure checks and owner verification of live Auth and initial administrator provisioning. Live multi-user RBAC and private counter assignment remain pending. PR #4 has merged. Milestone 5 is implemented and awaiting owner review. See the [roadmap](ROADMAP.md).

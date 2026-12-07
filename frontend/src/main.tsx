@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-do
 import { ArrowDown, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, Clock3, GraduationCap, HeartPulse, Landmark, ListOrdered, MapPin, Scissors, Search, Ticket, Wrench } from 'lucide-react'
 import { api, ApiError, type Token } from './api'
 import { DigitalToken } from './DigitalToken'
+import { CustomerDashboard } from './CustomerDashboard'
 import { Account, AccountNavigation, AuthForm, AuthProvider, Unauthorized } from './Auth'
 import { Simulator } from './Simulator'
 import './styles.css'
@@ -198,7 +199,7 @@ function App() {
     <Route path="/login" element={<AuthForm key="login" />} />
     <Route path="/register" element={<AuthForm key="register" register />} />
     <Route path="/account" element={<Account />} />
-    <Route path="/account/customer" element={<Account role="customer" />} />
+    <Route path="/account/customer" element={<CustomerDashboard />} />
     <Route path="/account/operator" element={<Account role="operator" />} />
     <Route path="/account/admin" element={<Account role="organization_admin" />} />
     <Route path="/unauthorized" element={<Unauthorized />} />

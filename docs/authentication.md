@@ -63,3 +63,15 @@ python -m app.db provision-admin --organization ORGANIZATION_UUID --user VERIFIE
 | Service-role keys and JWT signing secrets | Supabase or an approved secrets store | Private. QueueLess does not require them for Auth |
 
 The project owner verified ES256/JWKS, email confirmation and redirect, restored sessions, login and logout, zero initial memberships, and the first private organization administrator on Windows ARM64. Live multi-user authorization and private counter assignment remain pending. Local tests cover those boundaries with disposable PostgreSQL and controlled Auth fixtures. See [PROGRESS](../PROGRESS.md) for the verification record.
+
+## Customer dashboard session behavior
+
+The dashboard reloads the verified profile and customer snapshot when Supabase renews the access token. Account changes, sign-out and organization switches discard the displayed snapshot. A 401, 403 or 404 from a customer operation clears the snapshot. The backend checks the current customer role on every protected request, including requests made with a JWT issued before membership was revoked.
+
+## Verify the customer dashboard on Windows ARM64
+
+Milestone 5 does not require another hosted account or migration. Local test identities and a private catalog use the fixture in `backend/tests/integration/customer_catalog.py`, which checks for a disposable test schema. The existing owner-side Windows and Auth guides cover native libpq, TLS and ES256/JWKS configuration.
+
+For future live verification, first obtain explicit approval to write to the development database and use a known, verified profile. An organization administrator may use `PUT /api/v1/organizations/{organization_id}/members/{user_id}` with `{"role":"customer","enabled":true}` to grant another initialized profile customer access. For the owner's existing administrator identity, a trusted database owner must make an explicitly reviewed, scoped customer grant. The HTTP self-grant restriction remains in force.
+
+Provision a fictional private catalog under that same approved organization in one database transaction. Lock and verify the active organization with `NOT is_demo`, insert a branch, insert an accepting service and an available counter referencing that branch, and insert the matching `counter_services` row. Use new UUIDs and explicit column lists. The disposable fixture provides the minimal row shapes. Keep the private schema outside the Data API and leave both existing demo catalogs alone. Sign in as the approved customer, select the organization, branch and service, join, refresh and cancel the token, then verify the history entry. Any approved live checks should keep credentials and account identifiers out of logs and screenshots. Live multi-user RBAC and private counter assignments remain deferred until the owner approves that verification.
