@@ -1,2 +1,97 @@
 # QueueLess
+
 Intelligent real-time virtual queue management platform that reduces physical waiting through digital tokens, live queue tracking and smart waiting-time estimation.
+
+People in physical queues often have to stay nearby without knowing when they will be served. QueueLess gives them a digital place in line. The current starter demonstrates this workflow for one fictional salon.
+
+## Current implementation
+
+- React, TypeScript, Vite and Tailwind CSS render the landing page and interactive demo.
+- FastAPI validates requests and serves a single-process Python queue. The Vite development and preview servers proxy `/api` to the backend.
+- The demo can join, look up, refresh and cancel digital tokens. Refresh retrieves the current server state on demand.
+- [Architecture](docs/architecture-overview.md), [API](docs/api.md), [learning notes](docs/learning-notes.md), [product spec](PROJECT_SPEC.md), [roadmap](ROADMAP.md) and [progress](PROGRESS.md).
+
+## Repository structure
+
+```text
+QueueLess/
+├── backend/
+│   ├── app/         FastAPI routes, settings and Python queue engine
+│   ├── tests/       Domain and HTTP tests
+│   └── .env.example
+├── frontend/
+│   ├── src/         Landing page, demo, styles and API client
+│   ├── .env.example
+│   └── package-lock.json
+├── docs/            Architecture, API, learning and decisions
+├── AGENTS.md
+├── PROJECT_SPEC.md
+├── ROADMAP.md
+└── PROGRESS.md
+```
+
+## Run locally
+
+Use Python 3.12+ and a Vite 8 compatible Node release such as Node 24. Run the API and frontend in separate terminals from the repository root.
+
+**Backend on Windows (PowerShell)**
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8010
+```
+
+**Backend on Linux or macOS**
+
+```sh
+cd backend
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app --reload --port 8010
+```
+
+**Frontend in the second terminal**
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the landing page at `http://localhost:3000`, the live demo at `http://localhost:3000/demo`, or Swagger UI at `http://localhost:8010/docs`. The health endpoint is at `http://localhost:8010/api/v1/health`.
+
+Defaults work for local development. For overrides, copy each app's `.env.example` to `.env` in that app's directory. `VITE_API_BASE_URL` is exposed to the browser and must contain only a public path or URL. Change `QLS_API_PROXY_TARGET` if the backend uses another address. Use localhost or HTTPS for the demo because the browser generates cryptographically random UUIDs.
+
+## API endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/` | Application name and service links |
+| GET | `/docs` | Swagger UI |
+| GET | `/api/v1/health` | Application, environment and database configuration status |
+| GET | `/api/v1/demo/queue` | Demo queue and counter summary |
+| POST | `/api/v1/demo/queue/join` | Join using a random participant UUID and receive a token |
+| GET | `/api/v1/demo/tokens/{token_id}` | Refresh token state, queue position and estimated wait |
+| POST | `/api/v1/demo/tokens/{token_id}/cancel` | Cancel a waiting token |
+
+## Run checks
+
+From `backend/` on Windows:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m compileall -q app tests
+.\.venv\Scripts\python.exe -m ruff check app tests
+```
+
+On Linux or macOS, replace the interpreter path with `.venv/bin/python`. From `frontend/`, run `npm run typecheck` and `npm run build`.
+
+## Current limitations
+
+The demo stores queue state in memory in one backend process. All queue data resets when the backend restarts. Supabase integration, authentication, persistent storage, operator dashboards, real-time WebSocket updates and machine learning are future work. The demo accepts a random participant UUID and runs only in development or test mode. Use fictional data. See the roadmap for the order of implementation.
+
+## Next milestone
+
+Milestone 2 covers the full token lifecycle, multiple counters and services, FIFO dispatch, operator state transitions and improved waiting-time estimation. See the [roadmap](ROADMAP.md) for later milestones.

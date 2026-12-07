@@ -1,0 +1,115 @@
+from typing import Literal
+from uuid import UUID
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, UUID4
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from .queue import DemoQueue, QueueConflict, Status, Token
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="QLS_", env_file=".env")
+    environment: Literal["development", "test", "production"] = "development"
+    frontend_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    supabase_url: str = ""
+    database_url: str = ""
+
+
+class Health(BaseModel):
+    name: str
+    status: Literal["ok"] = "ok"
+    version: str
+    environment: str
+    database: Literal["not_configured", "configured_not_connected"]
+
+
+class QueueSummary(BaseModel):
+    business: str
+    waiting: int
+    counters: int
+    service_minutes: int
+
+
+class JoinRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    participant_id: UUID4
+
+
+class TokenResponse(BaseModel):
+    id: UUID
+    number: str
+    status: Status
+    position: int | None
+    estimated_wait_minutes: int | None
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    app = FastAPI(title="QueueLess", version="0.1.0")
+    if settings.environment == "development":
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.frontend_origins,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type"],
+        )
+
+    @app.get("/")
+    def root() -> dict[str, str]:
+        return {"name": app.title, "health": "/api/v1/health", "docs": "/docs"}
+
+    @app.get("/api/v1/health")
+    def health() -> Health:
+        return Health(
+            name=app.title,
+            version=app.version,
+            environment=settings.environment,
+            database="configured_not_connected"
+            if settings.supabase_url and settings.database_url else "not_configured",
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_request: Request, _error: RequestValidationError) -> JSONResponse:
+        return JSONResponse({"detail": "Invalid request. Check the API documentation."}, status_code=422)
+
+    if settings.environment in {"development", "test"}:
+        queue = DemoQueue()
+        app.state.demo_queue = queue
+
+        @app.exception_handler(QueueConflict)
+        async def conflict(_request: Request, error: QueueConflict) -> JSONResponse:
+            return JSONResponse({"detail": str(error)}, status_code=409)
+
+        @app.exception_handler(KeyError)
+        async def missing_token(_request: Request, _error: KeyError) -> JSONResponse:
+            return JSONResponse({"detail": "Demo token not found."}, status_code=404)
+
+        @app.get("/api/v1/demo/queue")
+        def summary() -> QueueSummary:
+            return QueueSummary(
+                business="Studio North (fictional)",
+                waiting=queue.waiting_count(),
+                counters=queue.counters,
+                service_minutes=queue.service_minutes,
+            )
+
+        @app.post("/api/v1/demo/queue/join", response_model=TokenResponse, status_code=201)
+        def join(request: JoinRequest) -> Token:
+            return queue.join(request.participant_id)
+
+        @app.get("/api/v1/demo/tokens/{token_id}", response_model=TokenResponse)
+        def token(token_id: UUID4) -> Token:
+            return queue.get(token_id)
+
+        @app.post("/api/v1/demo/tokens/{token_id}/cancel", response_model=TokenResponse)
+        def cancel(token_id: UUID4) -> Token:
+            return queue.cancel(token_id)
+
+    return app
+
+
+app = create_app()
