@@ -4,3 +4,6 @@ pydantic-settings==2.14.1
 pytest==9.0.3
 httpx==0.28.1
 ruff==0.15.12
+# Native Windows ARM64 uses Psycopg's Python implementation and an ARM64 libpq.
+psycopg==3.3.3; sys_platform == "win32" and platform_machine == "ARM64"
+psycopg[binary]==3.3.3; sys_platform != "win32" or platform_machine != "ARM64"

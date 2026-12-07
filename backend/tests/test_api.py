@@ -26,7 +26,7 @@ def test_health_reports_configuration_without_secrets():
     with TestClient(create_app(settings)) as client:
         response = client.get("/api/v1/health")
     assert response.json()["database"] == "configured_not_connected"
-    assert settings.database_url not in response.text
+    assert settings.database_url.get_secret_value() not in response.text
 
 
 def test_demo_workflow(client):
@@ -91,3 +91,19 @@ def test_salon_snapshot_distinguishes_total_position_and_estimate(client):
     assert snapshot["token"]["status"] == "cancelled"
     assert snapshot["token"]["position"] is None
     assert client.get(f"{prefix}/snapshot", params={"token_id": str(uuid4())}).json()["token"] is None
+
+
+def test_requested_postgres_never_falls_back_or_exposes_credentials():
+    marker = "example-only"
+    authority = f"fake:{marker}"
+    supplied = f"postgresql://{authority}@127.0.0.1:1/postgres"
+    settings = Settings(environment="test", storage_mode="postgres", database_url=supplied)
+    with TestClient(create_app(settings)) as client:
+        health = client.get("/api/v1/health")
+        assert health.status_code == 503
+        assert health.json()["database"] == "unavailable"
+        for path in ("/api/v1/demo/queue", "/api/v1/demo/simulator/dashboard"):
+            response = client.get(path)
+            assert response.status_code == 503
+            assert "example-only" not in response.text
+    assert "example-only" not in repr(settings)

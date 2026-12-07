@@ -3,6 +3,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from heapq import heapify, heapreplace
 from math import ceil
+from typing import TypeVar
 from uuid import UUID, uuid4
 
 from .models import (
@@ -36,11 +37,14 @@ TIMESTAMPS = {
 }
 TERMINAL = {Status.COMPLETED, Status.CANCELLED, Status.NO_SHOW}
 
-type CounterView = tuple[Counter, Token | None]
-type DashboardSnapshot = tuple[list[ServiceSummary], list[CounterView], dict[Status, int], list[QueueEvent]]
+CounterView = tuple[Counter, Token | None]
+DashboardSnapshot = tuple[list[ServiceSummary], list[CounterView], dict[Status, int], list[QueueEvent]]
 
 
-def require[T](records: Mapping[UUID, T], identifier: UUID, name: str) -> T:
+T = TypeVar("T")
+
+
+def require(records: Mapping[UUID, T], identifier: UUID, name: str) -> T:
     try:
         return records[identifier]
     except KeyError:
@@ -140,7 +144,7 @@ class QueueEngine:
             branch = self.store.branches[service.branch_id]
             token = Token(
                 uuid4(), f"{service.prefix}-{self.store.sequence[service_id]:03d}", participant_id,
-                branch.organization_id, branch.id, service_id, Status.WAITING, now,
+                branch.organization_id, branch.id, service_id, Status.WAITING, now, self.store.sequence[service_id],
             )
             self.store.tokens[token.id] = token
             self.store.waiting[service_id].append(token.id)

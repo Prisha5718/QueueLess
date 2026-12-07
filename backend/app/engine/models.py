@@ -95,6 +95,7 @@ class Token:
     service_id: UUID
     status: Status
     created_at: datetime
+    ordinal: int
     counter_id: UUID | None = None
     called_at: datetime | None = None
     started_at: datetime | None = None

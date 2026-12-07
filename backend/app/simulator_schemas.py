@@ -1,5 +1,6 @@
 from datetime import datetime
 from uuid import UUID
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, UUID4
 
@@ -13,7 +14,7 @@ class JoinRequest(BaseModel):
 
 class CallRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    service_id: UUID4
+    service_id: UUID
 
 
 class ActionRequest(BaseModel):
@@ -98,6 +99,7 @@ class Statistics(BaseModel):
 
 
 class Dashboard(BaseModel):
+    storage: Literal["memory", "postgres"]
     organization: Organization
     branch: Branch
     services: list[ServiceResponse]

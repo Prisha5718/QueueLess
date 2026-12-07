@@ -37,3 +37,7 @@ All paths below start with `/api/v1/demo/simulator` and are only registered in d
 | GET | `/events` | Up to 100 recent successful actions, newest first |
 
 Resource identifiers are UUIDv4. Validation failures return 422, missing resources return 404, and duplicate or incompatible operations return 409. These errors have a string `detail`. Join accepts an anonymous UUID only. Requests from another browser session use the same development-process simulator data. Operator controls are unauthenticated and intended for local simulation.
+
+## Database status
+
+With PostgreSQL selected, health returns `storage: postgres` and `database: connected` when the database and base migration are reachable. Unavailable storage returns HTTP 503 with a safe description. The simulator dashboard includes `storage` for the UI persistence notice. Memory mode keeps the original health response and requires no credentials.

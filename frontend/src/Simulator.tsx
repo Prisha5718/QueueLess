@@ -236,7 +236,8 @@ export function Simulator() {
         <RefreshCw size={17} /> Refresh simulator
       </button>
     </header>
-    <div className="sim-notice"><UsersRound size={19} /><p>Use the customer and operator views together. Wait times are approximate. The demo resets when the backend restarts.</p></div>
+    <div className="sim-notice"><UsersRound size={19} /><p>Use the customer and operator views together. Wait times are approximate. {data?.storage === 'postgres'
+      ? 'This demo stores queue state in PostgreSQL.' : 'In-memory demo state resets when the backend restarts.'}</p></div>
     <p className="sim-feedback" role="status">{pending ? 'Updating simulator…' : notice}</p>
     {error && <p className="sim-feedback error" role="alert">{error}</p>}
     {data && <>

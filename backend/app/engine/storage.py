@@ -1,6 +1,6 @@
 from collections import deque
 from threading import Lock
-from typing import Protocol
+from typing import Protocol, TypeVar
 from uuid import UUID
 
 from .models import Branch, Counter, CounterStatus, Organization, QueueEvent, Service, ServiceSession, Status, Token
@@ -11,7 +11,10 @@ class CatalogRecord(Protocol):
     def id(self) -> UUID: ...
 
 
-def index_by_id[T: CatalogRecord](records: tuple[T, ...]) -> dict[UUID, T]:
+T = TypeVar("T", bound=CatalogRecord)
+
+
+def index_by_id(records: tuple[T, ...]) -> dict[UUID, T]:
     indexed = {record.id: record for record in records}
     if len(indexed) != len(records):
         raise ValueError("Catalog IDs must be unique within each record type.")

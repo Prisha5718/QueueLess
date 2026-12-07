@@ -7,7 +7,7 @@ People in physical queues often have to stay nearby without knowing when they wi
 ## Current implementation
 
 - React, TypeScript, Vite and Tailwind CSS render the landing page and interactive demo.
-- FastAPI validates requests and serves a single-process Python queue. The Vite development and preview servers proxy `/api` to the backend.
+- FastAPI validates requests and serves the Python queue engine with in-memory or opt-in PostgreSQL storage. The Vite development and preview servers proxy `/api` to the backend.
 - The demo can join, look up, refresh and cancel digital tokens. Refresh retrieves the current server state on demand.
 - The shared digital token card shows the service, lifecycle status and relevant instructions. Waiting tokens show position, customers ahead and an approximate wait.
 - The salon reads the total waiting count and customer token in one snapshot. The total includes all waiting tokens, including the current customer; position #1 and an estimated wait of zero are valid when an eligible counter is idle.
@@ -36,13 +36,13 @@ QueueLess/
 
 ## Run locally
 
-Use Python 3.12+ and a Vite 8 compatible Node release such as Node 24. Run the API and frontend in separate terminals from the repository root.
+Use Python 3.11+ and a Vite 8 compatible Node release such as Node 24. Run the API and frontend in separate terminals from the repository root.
 
 **Backend on Windows (PowerShell)**
 
 ```powershell
 cd backend
-py -3.12 -m venv .venv
+py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8010
 ```
@@ -58,6 +58,8 @@ python3 -m venv .venv
 
 **Frontend in the second terminal**
 
+On Windows PowerShell, use `npm.cmd ci` and `npm.cmd run dev`.
+
 ```sh
 cd frontend
 npm ci
@@ -66,7 +68,11 @@ npm run dev
 
 Open the landing page at `http://localhost:3000`, the live demo at `http://localhost:3000/demo`, the college simulator at `http://localhost:3000/simulator`, or Swagger UI at `http://localhost:8010/docs`. The health endpoint is at `http://localhost:8010/api/v1/health`.
 
-Use a single backend worker. Wait times are estimates and may change as counters or queues change. Defaults work for local development. For overrides, copy each app's `.env.example` to `.env` in that app's directory. `VITE_API_BASE_URL` is exposed to the browser and must contain only a public path or URL. Change `QLS_API_PROXY_TARGET` if the backend uses another address. Use localhost or HTTPS for the demo because the browser generates cryptographically random UUIDs.
+Use a single backend worker in memory mode. Wait times are estimates and may change as counters or queues change. Defaults work for local development. For overrides, copy each app's `.env.example` to `.env` in that app's directory. `VITE_API_BASE_URL` is exposed to the browser and must contain only a public path or URL. Change `QLS_API_PROXY_TARGET` if the backend uses another address. Use localhost or HTTPS for the demo because the browser generates cryptographically random UUIDs.
+
+## PostgreSQL mode
+
+The default is credential-free memory mode. Set `QLS_STORAGE_MODE=postgres` and supply `QLS_DATABASE_URL` securely to enable persistence. Run the explicit migration and seed commands before using the demos in PostgreSQL mode. See [database architecture](docs/database.md) and [Windows and Supabase verification](docs/windows-postgres.md) for TLS, setup and isolated tests. The project owner verified native Windows ARM64 and live Supabase persistence. See [progress](PROGRESS.md) for the evidence.
 
 ## API endpoints
 
@@ -97,8 +103,8 @@ On Linux or macOS, replace the interpreter path with `.venv/bin/python`. From `f
 
 ## Current limitations
 
-The demo stores queue state in memory in one backend process. All queue data resets when the backend restarts. Supabase integration, authentication, persistent storage, production operator dashboards, real-time WebSocket updates and machine learning are future work. The demo accepts a random participant UUID and runs only in development or test mode. Use fictional data. See the roadmap for the order of implementation.
+In memory mode, queue data resets when the backend restarts. PostgreSQL mode retains records after restart and currently loads an organization-scoped snapshot per operation. Wait times are approximate. Authentication, production operator dashboards, real-time WebSocket updates and machine learning are future work. The demo accepts a random participant UUID and runs only in development or test mode. Use fictional data. See the roadmap for the order of implementation.
 
 ## Next milestone
 
-Milestone 3 will introduce persistent storage and database transactions after approval. See the [roadmap](ROADMAP.md) for later milestones.
+Milestone 3 is prepared for merge review. Milestone 4 covers authentication and authorization and awaits approval. See the [roadmap](ROADMAP.md).
