@@ -29,25 +29,30 @@ class QueueRepository:
             # All QueueLess writers for this organization take this lock before reading its state.
             row = conn.execute(
                 """SELECT id, name, description, active FROM organizations
-                   WHERE id = %s FOR UPDATE""", (self.organization_id,),
+                   WHERE id = %s AND is_demo FOR UPDATE""", (self.organization_id,),
             ).fetchone()
             if row is None:
                 raise StorageUnavailable("The database is missing the QueueLess demo seed.")
-            store = load_store(conn, Organization(**row))
-            tokens, counters, sessions = store.tokens.copy(), store.counters.copy(), store.sessions.copy()
-            event_ids = {event.id for event in store.events}
-            now = conn.execute("SELECT clock_timestamp() AS now").fetchone()["now"]
-            yield QueueEngine(store, clock=lambda: now)
-            save_changes(conn, store, tokens, counters, sessions)
-            for event in store.events:
-                if event.id not in event_ids:
-                    conn.execute(
-                        """INSERT INTO queue_events (id, organization_id, kind, timestamp, service_id, counter_id, token_id)
-                           VALUES (%(id)s, %(organization_id)s, %(kind)s, %(timestamp)s,
-                                   %(service_id)s, %(counter_id)s, %(token_id)s)""",
-                        {**asdict(event), "organization_id": self.organization_id},
-                    )
+            with postgres_engine(conn, Organization(**row)) as engine:
+                yield engine
 
+
+@contextmanager
+def postgres_engine(conn: Connection, organization: Organization) -> Iterator[QueueEngine]:
+    store = load_store(conn, organization)
+    tokens, counters, sessions = store.tokens.copy(), store.counters.copy(), store.sessions.copy()
+    event_ids = {event.id for event in store.events}
+    now = conn.execute("SELECT clock_timestamp() AS now").fetchone()["now"]
+    yield QueueEngine(store, clock=lambda: now)
+    save_changes(conn, store, tokens, counters, sessions)
+    for event in store.events:
+        if event.id not in event_ids:
+            conn.execute(
+                """INSERT INTO queue_events (id, organization_id, kind, timestamp, service_id, counter_id, token_id)
+                   VALUES (%(id)s, %(organization_id)s, %(kind)s, %(timestamp)s,
+                           %(service_id)s, %(counter_id)s, %(token_id)s)""",
+                {**asdict(event), "organization_id": organization.id},
+            )
 
 def load_store(conn: Connection, organization: Organization) -> MemoryStore:
     scope = (organization.id,)
