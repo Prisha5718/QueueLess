@@ -70,6 +70,10 @@ Open the landing page at `http://localhost:3000`, the live demo at `http://local
 
 Use a single backend worker in memory mode. Wait times are estimates and may change as counters or queues change. Defaults work for local development. For overrides, copy each app's `.env.example` to `.env` in that app's directory. `VITE_API_BASE_URL` is exposed to the browser and must contain only a public path or URL. Change `QLS_API_PROXY_TARGET` if the backend uses another address. Use localhost or HTTPS for the demo because the browser generates cryptographically random UUIDs.
 
+## Accounts and organization access
+
+Supabase Auth supplies email/password identities. QueueLess uses private PostgreSQL memberships and counter assignments to authorize protected endpoints. Public demos continue working without credentials. See [authentication and organization access](docs/authentication.md) for setup, role permissions and the live verification gate.
+
 ## PostgreSQL mode
 
 The default is credential-free memory mode. Set `QLS_STORAGE_MODE=postgres` and supply `QLS_DATABASE_URL` securely to enable persistence. Run the explicit migration and seed commands before using the demos in PostgreSQL mode. See [database architecture](docs/database.md) and [Windows and Supabase verification](docs/windows-postgres.md) for TLS, setup and isolated tests. The project owner verified native Windows ARM64 and live Supabase persistence. See [progress](PROGRESS.md) for the evidence.
@@ -103,8 +107,8 @@ On Linux or macOS, replace the interpreter path with `.venv/bin/python`. From `f
 
 ## Current limitations
 
-In memory mode, queue data resets when the backend restarts. PostgreSQL mode retains records after restart and currently loads an organization-scoped snapshot per operation. Wait times are approximate. Authentication, production operator dashboards, real-time WebSocket updates and machine learning are future work. The demo accepts a random participant UUID and runs only in development or test mode. Use fictional data. See the roadmap for the order of implementation.
+In memory mode, queue data resets when the backend restarts. PostgreSQL mode retains records after restart and currently loads an organization-scoped snapshot per operation. Wait times are approximate. Full operator and administrator dashboards, real-time WebSocket updates and machine learning are future work. The demo accepts a random participant UUID and runs only in development or test mode. Use fictional data. See the roadmap for the order of implementation.
 
 ## Next milestone
 
-Milestone 3 is prepared for merge review. Milestone 4 covers authentication and authorization and awaits approval. See the [roadmap](ROADMAP.md).
+Milestone 3 merged through PR #3. Milestone 4 has passed local closure checks and owner verification of live Auth and initial administrator provisioning. Live multi-user RBAC and private counter assignment remain pending. PR #4 awaits merge approval. See the [roadmap](ROADMAP.md).

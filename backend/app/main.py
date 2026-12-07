@@ -8,6 +8,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, SecretStr, UUID4
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .auth.identity import SupabaseVerifier
+from .auth.routes import protected_router
 from .engine.models import MissingRecord
 from .persistence.database import Database, StorageUnavailable
 from .queue import DemoQueue, QueueConflict, Status, Token
@@ -19,6 +21,8 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     frontend_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     supabase_url: str = ""
+    auth_mode: Literal["disabled", "jwks", "legacy"] = "disabled"
+    auth_publishable_key: SecretStr = SecretStr("")
     storage_mode: Literal["memory", "postgres"] = "memory"
     database_url: SecretStr = SecretStr("")
     database_root_cert: str = ""
@@ -65,13 +69,18 @@ def create_app(settings: Settings | None = None, *, database_schema: str = "queu
         Database(settings.database_url.get_secret_value(), database_schema, settings.database_root_cert)
         if settings.storage_mode == "postgres" else None
     )
+    verifier = (
+        SupabaseVerifier(settings.supabase_url, settings.auth_mode, settings.auth_publishable_key.get_secret_value())
+        if settings.auth_mode != "disabled" else None
+    )
     app = FastAPI(title="QueueLess", version="0.1.0")
+    app.include_router(protected_router(database, verifier))
     if settings.environment == "development":
         app.add_middleware(
             CORSMiddleware,
             allow_origins=settings.frontend_origins,
-            allow_methods=["GET", "POST"],
-            allow_headers=["Content-Type"],
+            allow_methods=["GET", "POST", "PUT"],
+            allow_headers=["Content-Type", "Authorization"],
         )
 
     @app.get("/")
@@ -104,18 +113,18 @@ def create_app(settings: Settings | None = None, *, database_schema: str = "queu
     async def validation_error(_request: Request, _error: RequestValidationError) -> JSONResponse:
         return JSONResponse({"detail": "Invalid request. Check the API documentation."}, status_code=422)
 
+    @app.exception_handler(QueueConflict)
+    async def conflict(_request: Request, error: QueueConflict) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=409)
+
+    @app.exception_handler(MissingRecord)
+    async def missing_record(_request: Request, error: MissingRecord) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=404)
+
     if settings.environment in {"development", "test"}:
         queue = DemoQueue(database=database)
         app.state.demo_queue = queue
         app.include_router(simulator_router(database))
-
-        @app.exception_handler(QueueConflict)
-        async def conflict(_request: Request, error: QueueConflict) -> JSONResponse:
-            return JSONResponse({"detail": str(error)}, status_code=409)
-
-        @app.exception_handler(MissingRecord)
-        async def missing_record(_request: Request, error: MissingRecord) -> JSONResponse:
-            return JSONResponse({"detail": str(error)}, status_code=404)
 
         @app.get("/api/v1/demo/queue")
         def summary() -> QueueSummary:

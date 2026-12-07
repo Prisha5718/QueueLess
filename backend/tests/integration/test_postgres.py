@@ -9,30 +9,14 @@ from uuid import uuid4
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from psycopg import sql
 
 from app.main import Settings, create_app
 from app.persistence import migrations
-from app.persistence.database import Database, StorageUnavailable
+from app.persistence.database import StorageUnavailable
 from app.persistence.migrations import migrate, seed
 
 PREFIX = "/api/v1/demo/simulator"
 pytestmark = pytest.mark.postgres
-
-
-@pytest.fixture
-def database():
-    dsn = os.getenv("QLS_TEST_DATABASE_URL")
-    if not dsn:
-        pytest.skip("Set QLS_TEST_DATABASE_URL to run real PostgreSQL tests.")
-    database = Database(dsn, f"queueless_test_{uuid4().hex}", os.getenv("QLS_DATABASE_ROOT_CERT", ""))
-    with database.transaction() as conn:
-        conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(database.schema)))
-    try:
-        yield database
-    finally:
-        with database.transaction() as conn:
-            conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(database.schema)))
 
 
 @pytest.fixture
@@ -53,7 +37,7 @@ def test_migration_and_seed_are_explicit_idempotent_and_private(database):
     with TestClient(app_for(database)) as client:
         assert client.get("/api/v1/health").status_code == 503
         assert client.get(f"{PREFIX}/dashboard").status_code == 503
-        assert migrate(database) == 1
+        assert migrate(database) == 2
         assert migrate(database) == 0
         assert client.get("/api/v1/health").json()["database"] == "connected"
         assert client.get(f"{PREFIX}/dashboard").status_code == 503
@@ -191,11 +175,16 @@ def test_migration_checksum_mismatch_is_rejected(ready_db):
 def test_migration_accepts_windows_line_endings_and_legacy_ledger(ready_db, monkeypatch, tmp_path):
     original = migrations.MIGRATIONS / "0001_initial.sql"
     crlf = original.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    for file in migrations.MIGRATIONS.glob("*.sql"):
+        (tmp_path / file.name).write_bytes(file.read_bytes())
     (tmp_path / original.name).write_bytes(crlf)
     with monkeypatch.context() as patch:
         patch.setattr(migrations, "MIGRATIONS", tmp_path)
         assert migrate(ready_db) == 0
 
     with ready_db.transaction() as conn:
-        conn.execute("UPDATE schema_migrations SET sha256 = %s", (hashlib.sha256(crlf).hexdigest(),))
+        conn.execute(
+            "UPDATE schema_migrations SET sha256 = %s WHERE version = %s",
+            (hashlib.sha256(crlf).hexdigest(), original.stem),
+        )
     assert migrate(ready_db) == 0

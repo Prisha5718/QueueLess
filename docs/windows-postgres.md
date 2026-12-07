@@ -146,3 +146,7 @@ Remove-Item Env:QLS_DATABASE_URL, Env:QLS_DATABASE_ROOT_CERT, Env:QLS_STORAGE_MO
 ```
 
 Report only test outcomes or a redacted error. Keep passwords and URIs in your password manager.
+
+## Milestone 4 Auth setup
+
+After the secure PostgreSQL connection check, follow [owner Auth setup](authentication.md#owner-setup-and-live-verification) for signing-mode selection, public browser configuration, migration 0002 and administrator provisioning. Reinstall Python dependencies in the existing environment and run `npm.cmd ci` after updating Milestone 4.

@@ -1,6 +1,6 @@
 # QueueLess development roadmap
 
-Milestones 0 through 3 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
+Milestones 0 through 4 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
 
 | Milestone and objective | Prerequisites | Scope and deliverables | Technologies | Acceptance and verification | Non-goals |
 | --- | --- | --- | --- | --- | --- |
@@ -8,7 +8,7 @@ Milestones 0 through 3 are the current approved scope. Each later milestone requ
 | 1 · Ship a working starter | 0 | Health and Swagger, landing page, development queue demo, API client, settings and tests | FastAPI, Pydantic, React, TypeScript, Vite, Tailwind, React Router, Pytest | Pass tests, typecheck and build. Verify join, position, wait, refresh and cancel in desktop and mobile Chromium | Persistence, auth, operators and deployment |
 | 2 · Implement the core queue engine | 1 and approval | Complete domain models, FIFO, numbering, lifecycle rules, counter assignment, wait and position, interactive college simulator | Python, FastAPI, Pytest, React | Verify state transitions, concurrent dispatch and the browser lifecycle | Remote persistence or production operator UI |
 | 3 · Persist queues safely | 2, approval and user-provisioned Supabase project | Versioned SQL, data repository, secure connection, constraints and transactional join/dispatch | Supabase PostgreSQL, SQL, Python | Test clean migrations, retries, concurrency and restart durability | Production auth or cloud launch |
-| 4 · Add identity and access control | 3 and configured Supabase Auth | Registration, login/logout, profiles, token verification, role permissions and isolation | Supabase Auth, FastAPI security, React Router | Test expired credentials, horizontal tenant boundaries and allowed role access | Business onboarding UI |
+| 4 · Add identity and access control | 3 and configured Supabase Auth | Registration, login/logout, profiles, token verification, role permissions and isolation | Supabase Auth, FastAPI security, React Router | Owner verified live ES256 Auth and administrator bootstrap. Automated RBAC and isolation passed. Live multi-user and private counter assignment checks are deferred | Business onboarding UI |
 | 5 · Enable business configuration | 4 | Business admin UI and APIs for organizations, branches, services, counters, employees and policies | FastAPI, React, PostgreSQL | Verify tenant-scoped permissions and business configuration workflows | Public onboarding and operator dispatch |
 | 6 · Deliver customer workflows | 5 | Search/filter businesses, choose a service, join and cancel, token tracking and customer dashboard | React, REST, PostgreSQL | End-to-end verification of an authorized customer journey and duplicate joins | WebSockets and QR |
 | 7 · Deliver operator workflows | 5 and 6 | Dashboard, call-next, check-in, start/complete service, no-shows, walk-ins and counter availability | FastAPI, React, PostgreSQL | Verify full lifecycle, including concurrent call-next and closed counters | Prediction and reporting |

@@ -1,0 +1,14 @@
+.auth-page { display: grid; justify-items: center; padding-block: clamp(36px, 7vw, 90px); }
+.auth-panel { width: min(100%, 520px); padding: clamp(20px, 5vw, 38px); background: white; border: 1px solid var(--line); border-radius: 18px; }
+.auth-panel h1 { font-size: clamp(32px, 5vw, 48px); margin-block: 18px 12px; }
+.auth-panel p { color: var(--muted); line-height: 1.6; margin-bottom: 16px; }
+.auth-panel form { display: grid; gap: 12px; margin-block: 20px; }
+.auth-panel label { display: grid; gap: 5px; font-size: 14px; font-weight: 750; }
+.auth-panel input { min-height: 46px; width: 100%; padding: 8px 12px; border: 1px solid #a1b7a9; border-radius: 8px; font-size: 16px; }
+.auth-panel .error { color: #80352e; }
+.auth-inbox { display: flex; gap: 10px; }
+.auth-inbox svg { flex-shrink: 0; }
+.auth-memberships { margin-block: 16px; }
+.auth-memberships li { padding: 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+.auth-memberships .actions { margin-top: 8px; }
+.auth-logout { margin-top: 18px; }
