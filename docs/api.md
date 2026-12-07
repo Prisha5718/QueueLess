@@ -41,3 +41,23 @@ Resource identifiers are UUIDv4. Validation failures return 422, missing resourc
 ## Database status
 
 With PostgreSQL selected, health returns `storage: postgres` and `database: connected` when the database and base migration are reachable. Unavailable storage returns HTTP 503 with a safe description. The simulator dashboard includes `storage` for the UI persistence notice. Memory mode keeps the original health response and requires no credentials.
+
+## Authenticated application
+
+All listed routes use a verified Supabase Bearer token. The protected API is distinct from the demo endpoints. Organization-scoped paths start with `/api/v1/organizations/{organization_id}`.
+
+| Method | Path | Access |
+| --- | --- | --- |
+| GET | `/api/v1/me` | Identity and effective memberships. Initializes an empty profile on first use |
+| GET | `/services` | Customer organization queues or branches assigned to an operator |
+| POST | `/services/{service_id}/join` | Customer joins as the verified subject |
+| GET | `/tokens/{token_id}` | Customer reads their own token |
+| POST | `/tokens/{token_id}/cancel` | Customer cancels their own eligible token |
+| GET | `/counters` | Assigned operator counters |
+| POST | `/counters/{counter_id}/call-next` | Assigned operator calls from an eligible service |
+| POST | `/counters/{counter_id}/service/{action}` | Assigned operator starts or completes the specified assigned token |
+| GET | `/members` | Organization admin lists members and roles |
+| PUT | `/members/{user_id}` | Organization admin enables or disables a customer or operator membership |
+| PUT | `/operators/{user_id}/assignments` | Organization admin enables or disables a scoped counter assignment |
+
+See [Authentication and organization access](authentication.md) for configuration, bootstrapping and security boundaries.

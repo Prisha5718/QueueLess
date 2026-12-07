@@ -1,6 +1,6 @@
 # QueueLess development roadmap
 
-Milestones 0 through 3 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
+Milestones 0 through 4 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
 
 | Milestone and objective | Prerequisites | Scope and deliverables | Technologies | Acceptance and verification | Non-goals |
 | --- | --- | --- | --- | --- | --- |
