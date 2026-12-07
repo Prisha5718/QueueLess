@@ -46,3 +46,11 @@
   .customer-history-list time { grid-column: 1 / -1; grid-row: 3; }
   .customer-history-list .token-badge { grid-column: 2; grid-row: 1; }
 }
+.live-status { margin-block: .5rem; color: #28564d; font-size: .92rem; }
+.notification-panel { margin-block: 1rem; }
+.notification-panel > div > .button { margin-top: .65rem; }
+.notification-called { margin-top: .7rem; padding: .7rem; background: #daf3e8; border-radius: .6rem; }
+.notification-list { max-height: 23rem; overflow: auto; list-style: none; padding: 0; }
+.notification-list li { display: grid; gap: .22rem; padding: .55rem 0; border-bottom: 1px solid #d5e3df; }
+.notification-list button { justify-self: start; text-decoration: underline; min-height: 2.25rem; }
+.notification-list time { font-size: .85rem; }

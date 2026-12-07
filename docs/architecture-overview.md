@@ -28,3 +28,7 @@ The authenticated account routes the customer to `/account/customer`. The organi
 The operator and administrator views share a role-scoped React workspace. They load organization snapshots through FastAPI and reset private state on organization, account or token changes. The operator snapshot projects only assigned counters, bounded FIFO previews and anonymous token numbers. Commands still use the existing queue engine. The dashboard sends the expected next or current token identifier so a concurrent change cannot silently dispatch or modify a different ticket.
 
 Administrator catalog edits, role changes, assignment changes and queue operations take the same PostgreSQL organization lock. Validation and writes occur in one transaction. Catalog edits preserve historical references, and removing the last operator from a counter with a called or serving token returns a conflict. Snapshot response size scales with the scoped catalog and memberships. Neither staff endpoint returns full token history.
+
+## Live updates
+
+Private workspaces pair REST snapshots with a small authenticated SSE stream. PostgreSQL revisions become visible only after the organization transaction commits. Read-only checks project authorized views and emit an invalidation only when that view changes. Customer lifecycle and approaching-turn records are committed with token changes. See [live updates and notifications](realtime.md).

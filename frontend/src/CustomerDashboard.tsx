@@ -1,20 +1,16 @@
 import { ArrowLeft, ArrowRight, Building2, Clock3, History, RefreshCw, Ticket, UsersRound } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ApiError } from './api'
+import { LiveStatus } from './live'
+import { Notifications, type Inbox } from './Notifications'
+import { useWorkspace } from './useWorkspace'
 import { useAuth } from './Auth'
 import { customerApi, type CustomerBranch, type CustomerSnapshot, type CustomerToken } from './customerApi'
 import { DigitalToken, TokenBadge } from './DigitalToken'
 import './customer.css'
 
 type Organization = { id: string; name: string }
-
-function failureMessage(error: unknown) {
-  if (!(error instanceof ApiError)) return 'Something went wrong. Try refreshing.'
-  if (error.status === 401) return 'Your session could not be verified. Return to your account and sign in again.'
-  if (error.status === 403 || error.status === 404) return 'This organization or queue is no longer available to you.'
-  return error.message
-}
 
 function ServicePicker({ branches, tokens, busy, join }: {
   branches: CustomerBranch[]; tokens: CustomerToken[]; busy: boolean; join: (id: string) => void
@@ -84,73 +80,22 @@ function PreviousTokens({ data }: { data: CustomerSnapshot }) {
   </section>
 }
 
-function OrganizationQueues({ organization, accessToken }: { organization: Organization; accessToken: string }) {
-  const [data, setData] = useState<CustomerSnapshot | null>(null)
-  const [busy, setBusy] = useState(true)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const inFlight = useRef(false)
-  const activeRequest = useRef<symbol | null>(null)
-  const api = customerApi(organization.id, accessToken)
-
-  useEffect(() => {
-    const version = Symbol()
-    activeRequest.current = version
-    inFlight.current = true
-    setBusy(true)
-    setData(null)
-    setError('')
-    setNotice('')
-    void customerApi(organization.id, accessToken).snapshot().then(
-      result => { if (activeRequest.current === version) setData(result) },
-      failure => { if (activeRequest.current === version) setError(failureMessage(failure)) },
-    ).finally(() => {
-      if (activeRequest.current === version) {
-        inFlight.current = false
-        setBusy(false)
-      }
-    })
-    return () => { activeRequest.current = null }
-  }, [organization.id, accessToken])
-
-  async function run(action?: () => Promise<string>) {
-    const version = activeRequest.current
-    if (!version || inFlight.current) return
-    inFlight.current = true
-    setBusy(true)
-    setError('')
-    setNotice('')
-    try {
-      let conflict = ''
-      try {
-        const message = await action?.()
-        if (activeRequest.current !== version) return
-        if (message) setNotice(message)
-      } catch (failure) {
-        if (!(failure instanceof ApiError) || failure.status !== 409) throw failure
-        if (activeRequest.current !== version) return
-        conflict = failureMessage(failure)
-        setData(null)
-      }
-      const result = await api.snapshot()
-      if (activeRequest.current === version) {
-        setData(result)
-        setNotice(previous => conflict || previous)
-      }
-    } catch (failure) {
-      if (activeRequest.current !== version) return
-      if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403 || failure.status === 404)) {
-        setData(null)
-        setNotice('')
-      }
-      setError(failureMessage(failure))
-    } finally {
-      if (activeRequest.current === version) {
-        inFlight.current = false
-        setBusy(false)
-      }
+function OrganizationQueues({ organization, accessToken, subject }: {
+  organization: Organization; accessToken: string; subject: string
+}) {
+  const api = (signal: AbortSignal) => customerApi(organization.id, accessToken, signal)
+  const workspace = useWorkspace(organization.id, accessToken, 'customer', async signal => {
+    const data = await api(signal).snapshot()
+    let inbox: Inbox | null = null
+    try { inbox = await api(signal).inbox() }
+    catch (failure) {
+      if (failure instanceof ApiError && [401, 403, 404].includes(failure.status)) throw failure
+      // The queue remains usable when inbox storage is temporarily unavailable.
     }
-  }
+    return { data, inbox }
+  })
+  const { busy, notice, error, synced, connection, run } = workspace
+  const data = workspace.data?.data
 
   return <div className="customer-workspace">
     <div className="customer-refresh">
@@ -159,10 +104,14 @@ function OrganizationQueues({ organization, accessToken }: { organization: Organ
       </button>
       <p role="status">{busy ? 'Updating your queues and tokens…' : notice}</p>
     </div>
+    <LiveStatus state={connection} synced={synced} />
+    {data && <Notifications inbox={workspace.data?.inbox ?? null} subject={subject} busy={busy}
+      calledTokens={data.active_tokens.filter(item => item.status === 'called').map(item => item.id)}
+      error={!workspace.data?.inbox} mark={id => { void run(signal => api(signal).mark(id)) }} />}
     {error && <p role="alert" className="customer-error">{error} {data && 'Showing the last loaded snapshot.'}</p>}
     {data && <div className="customer-grid" aria-busy={busy}>
       <ServicePicker branches={data.branches} tokens={data.active_tokens} busy={busy}
-        join={id => { void run(async () => `Token ${(await api.join(id)).number} issued.`) }} />
+        join={id => { void run(async signal => `Token ${(await api(signal).join(id)).number} issued.`) }} />
       <section className="customer-panel customer-active" aria-labelledby="active-heading">
         <div className="customer-panel-heading"><Ticket size={21} aria-hidden="true" /><h2 id="active-heading">Active tokens</h2></div>
         {data.active_tokens.length ? <div className="customer-token-list">
@@ -174,7 +123,7 @@ function OrganizationQueues({ organization, accessToken }: { organization: Organ
               <button className="button outline" type="button" disabled={busy}
                 onClick={() => {
                   if (window.confirm(`Cancel token ${token.number}?`)) {
-                    void run(async () => `Token ${(await api.cancel(token.id)).number} cancelled.`)
+                    void run(async signal => `Token ${(await api(signal).cancel(token.id)).number} cancelled.`)
                   }
                 }}>Cancel token <span className="sr-only">{token.number}</span></button>}
           </div>)}
@@ -186,7 +135,7 @@ function OrganizationQueues({ organization, accessToken }: { organization: Organ
   </div>
 }
 
-function CustomerSpaces({ organizations, accessToken }: { organizations: Organization[]; accessToken: string }) {
+function CustomerSpaces({ organizations, accessToken, subject }: { organizations: Organization[]; accessToken: string; subject: string }) {
   const [selected, setSelected] = useState('')
   const organization = organizations.find(item => item.id === selected) ?? organizations[0]
   return <>
@@ -195,7 +144,7 @@ function CustomerSpaces({ organizations, accessToken }: { organizations: Organiz
         {organizations.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
     </label>
-    <OrganizationQueues key={organization.id} organization={organization} accessToken={accessToken} />
+    <OrganizationQueues key={organization.id} organization={organization} accessToken={accessToken} subject={subject} />
   </>
 }
 
@@ -219,6 +168,6 @@ export function CustomerDashboard() {
       <p>You don’t have a customer membership. Ask an organization administrator to grant customer access.</p>
     </section>}
     {profile && session && organizations.length > 0 &&
-      <CustomerSpaces key={profile.id} organizations={organizations} accessToken={session.access_token} />}
+      <CustomerSpaces key={profile.id} organizations={organizations} accessToken={session.access_token} subject={profile.id} />}
   </main>
 }

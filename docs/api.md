@@ -84,3 +84,16 @@ Paths below are relative to `/api/v1/organizations/{organization_id}`. All requi
 | POST / PUT | `/admin/counters` or `/admin/counters/{id}` | Administrator. Create or update `name`, `branch_id` and `service_ids`. Returns the counter UUID. |
 
 Closing a service to new tokens allows dispatch to drain the existing queue. Branch deactivation requires all its tokens to be terminal. A service or counter stays in its original branch. Service prefixes are fixed after issuance. Counter-service links referenced by any token stay in place because the existing foreign key preserves that history. To stop using a historical link, close that counter or close the queue to new arrivals and drain it, depending on the operational goal. The API also keeps an eligible counter for a service with waiting tokens. Conflicts return 409 without a partial write.
+
+## Live updates and customer inbox
+
+All paths below are relative to `/api/v1/organizations/{organization_id}`. Private responses are marked `Cache-Control: no-store`.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/events/{role}` | Bearer-authenticated SSE stream for `customer`, `operator` or `organization_admin`. Returns empty `ready` and `changed` events, heartbeat comments, and terminal `revoked` or `expired` events. |
+| GET | `/notifications` | Verified customer. Latest 30 owned notifications and total unread count. |
+| PUT | `/notifications/{id}/read` | Mark an owned notification as read. Foreign IDs return 404. |
+| PUT | `/notifications/read-all` | Mark the caller's organization inbox as read. |
+
+Refresh the REST snapshot after `ready` or `changed`. A connection limit returns HTTP 429. See the [live update and notification behavior](realtime.md).

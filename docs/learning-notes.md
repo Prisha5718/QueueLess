@@ -36,3 +36,7 @@ The repository still loads organization history to recreate the engine, so the r
 The operator snapshot shows the first five eligible waiting tokens. Sending the observed FIFO head with call-next gives the server a precondition it can recheck under the organization lock. A concurrent request either sees the same head and dispatches it, or observes the changed head and refreshes. Start, complete and no-show validate the assigned token in the same transaction.
 
 Catalog updates share that lock. PostgreSQL links each dispatched token to its counter-service relationship, so removing a used relationship would damage history. Keep that link and manage availability through queue acceptance and counter state. Admin and operator metrics show all-time terminal counts plus current queue and availability counts. The repository still rebuilds organization state for each request, so bounded FIFO previews limit the response size while underlying work grows with organization history.
+
+## Milestone 7 — Invalidation and durable notifications
+
+SSE lets the server say that an authorized view changed while REST still owns reads and writes. Reconnecting clients fetch the latest snapshot, which avoids a durable stream cursor. The notification inbox uses a different durability rule. It records a token event in the same PostgreSQL transaction and deduplicates it by token and event kind, so transaction failure and reconnect cannot create spurious alerts.

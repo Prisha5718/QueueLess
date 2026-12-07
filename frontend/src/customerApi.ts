@@ -1,4 +1,5 @@
 import { request } from './api'
+import type { Inbox } from './Notifications'
 import type { TokenStatus } from './simulatorApi'
 
 export type CustomerService = {
@@ -42,16 +43,20 @@ export type CustomerSnapshot = {
   history_truncated: boolean
 }
 
-export function customerApi(organization: string, accessToken: string) {
+export function customerApi(organization: string, accessToken: string, signal?: AbortSignal) {
   const base = '/organizations/' + encodeURIComponent(organization)
   const headers = { Authorization: `Bearer ${accessToken}` }
   return {
-    snapshot: () => request<CustomerSnapshot>(base + '/customer', { headers, cache: 'no-store' }),
+    snapshot: () => request<CustomerSnapshot>(base + '/customer', { headers, signal, cache: 'no-store' }),
+    inbox: () => request<Inbox>(base + '/notifications', { headers, signal, cache: 'no-store' }),
+    mark: (id?: string) => request<void>(base + '/notifications/' + (id ? encodeURIComponent(id) + '/read' : 'read-all'), {
+      headers, signal, method: 'PUT',
+    }),
     join: (service: string) => request<{ number: string }>(base + '/services/' + encodeURIComponent(service) + '/join', {
-      headers, method: 'POST',
+      headers, signal, method: 'POST',
     }),
     cancel: (id: string) => request<{ number: string }>(base + '/tokens/' + encodeURIComponent(id) + '/cancel', {
-      headers, method: 'POST',
+      headers, signal, method: 'POST',
     }),
   }
 }
