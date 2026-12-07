@@ -102,6 +102,7 @@ function Landing() {
 function Demo() {
   const [token, setToken] = useState<Token | null>(null)
   const [status, setStatus] = useState('Checking API…')
+  const [persisted, setPersisted] = useState(false)
   const [queue, setQueue] = useState<{ waiting: number; counters: number } | null>(null)
   const [pending, setPending] = useState(true)
   const [error, setError] = useState('')
@@ -117,6 +118,7 @@ function Demo() {
       setStatus('API unavailable')
       throw failure
     })
+    setPersisted(health.storage === 'postgres')
     setStatus(health.environment === 'production' ? 'Demo disabled' : 'API connected')
     const id = sessionStorage.getItem('qls-token')
     const snapshot = await api.salonSnapshot(id)
@@ -150,7 +152,8 @@ function Demo() {
     <section>
       <Link to="/" className="text-link"><ArrowLeft size={17} /> Back to home</Link>
       <p className="eyebrow">Interactive demonstration</p><h1>Take a digital token.</h1>
-      <p className="intro">Try the walk-in queue for Studio North, a fictional salon. The queue resets when the backend restarts.</p>
+      <p className="intro">Try the walk-in queue for Studio North, a fictional salon. {persisted
+        ? 'This demo stores queue state in PostgreSQL.' : 'In-memory queue state resets when the backend restarts.'}</p>
       <div className="demo-status" role="status">{status}</div>
       {queue && <dl className="demo-summary">
         <div><dt>Total waiting customers</dt><dd>{queue.waiting}</dd></div>
@@ -192,7 +195,7 @@ function App() {
     <Route path="/demo" element={<Demo />} />
     <Route path="/simulator" element={<Simulator />} />
     <Route path="/login" element={<Info title="Login is planned">The current demo uses a random identifier and works without an account.</Info>} />
-    <Route path="/privacy" element={<Info title="Demo privacy">The demo stores a random participant identifier and token ID in this tab. Queue state lives in server memory until the backend restarts. Please use the demo without submitting personal information.</Info>} />
+    <Route path="/privacy" element={<Info title="Demo privacy">The demo stores a random participant identifier and token ID in this tab. Queue storage depends on the backend mode. In-memory state resets on restart, while PostgreSQL retains demo history. Please use the demo without submitting personal information.</Info>} />
     <Route path="*" element={<Info title="Page not found">Return home using the navigation or open the queue demo.</Info>} />
   </Routes><Footer /></>
 }

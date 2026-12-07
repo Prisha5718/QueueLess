@@ -5,28 +5,32 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, UUID4
+from pydantic import BaseModel, ConfigDict, SecretStr, UUID4
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .engine.models import MissingRecord
+from .persistence.database import Database, StorageUnavailable
 from .queue import DemoQueue, QueueConflict, Status, Token
 from .simulator_routes import simulator_router
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="QLS_", env_file=".env")
+    model_config = SettingsConfigDict(env_prefix="QLS_", env_file=".env", hide_input_in_errors=True)
     environment: Literal["development", "test", "production"] = "development"
     frontend_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     supabase_url: str = ""
-    database_url: str = ""
+    storage_mode: Literal["memory", "postgres"] = "memory"
+    database_url: SecretStr = SecretStr("")
+    database_root_cert: str = ""
 
 
 class Health(BaseModel):
     name: str
-    status: Literal["ok"] = "ok"
+    status: Literal["ok", "unavailable"] = "ok"
     version: str
     environment: str
-    database: Literal["not_configured", "configured_not_connected"]
+    database: Literal["not_configured", "configured_not_connected", "connected", "unavailable"]
+    storage: Literal["postgres"] | None = None
 
 
 class QueueSummary(BaseModel):
@@ -55,8 +59,12 @@ class SalonSnapshot(BaseModel):
     token: TokenResponse | None
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, database_schema: str = "queueless") -> FastAPI:
     settings = settings or Settings()
+    database = (
+        Database(settings.database_url.get_secret_value(), database_schema, settings.database_root_cert)
+        if settings.storage_mode == "postgres" else None
+    )
     app = FastAPI(title="QueueLess", version="0.1.0")
     if settings.environment == "development":
         app.add_middleware(
@@ -70,24 +78,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def root() -> dict[str, str]:
         return {"name": app.title, "health": "/api/v1/health", "docs": "/docs"}
 
-    @app.get("/api/v1/health")
+    @app.get("/api/v1/health", response_model_exclude_none=True)
     def health() -> Health:
+        if database is not None:
+            database.check()
+            return Health(
+                name=app.title, version=app.version, environment=settings.environment,
+                database="connected", storage="postgres",
+            )
         return Health(
-            name=app.title,
-            version=app.version,
-            environment=settings.environment,
+            name=app.title, version=app.version, environment=settings.environment,
             database="configured_not_connected"
-            if settings.supabase_url and settings.database_url else "not_configured",
+            if settings.supabase_url and settings.database_url.get_secret_value() else "not_configured",
         )
+
+    @app.exception_handler(StorageUnavailable)
+    async def storage_unavailable(request: Request, error: StorageUnavailable) -> JSONResponse:
+        body = {"detail": str(error)}
+        if request.url.path == "/api/v1/health":
+            body.update(name=app.title, status="unavailable", version=app.version,
+                        environment=settings.environment, database="unavailable", storage="postgres")
+        return JSONResponse(body, status_code=503)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, _error: RequestValidationError) -> JSONResponse:
         return JSONResponse({"detail": "Invalid request. Check the API documentation."}, status_code=422)
 
     if settings.environment in {"development", "test"}:
-        queue = DemoQueue()
+        queue = DemoQueue(database=database)
         app.state.demo_queue = queue
-        app.include_router(simulator_router())
+        app.include_router(simulator_router(database))
 
         @app.exception_handler(QueueConflict)
         async def conflict(_request: Request, error: QueueConflict) -> JSONResponse:

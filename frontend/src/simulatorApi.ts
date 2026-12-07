@@ -38,6 +38,7 @@ export type Counter = {
 }
 
 export type Dashboard = {
+  storage?: 'memory' | 'postgres'
   organization: { name: string; description: string }
   branch: { name: string; location: string }
   services: Service[]

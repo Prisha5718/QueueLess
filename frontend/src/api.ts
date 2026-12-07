@@ -22,6 +22,9 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError('The API is unavailable. Try refreshing in a moment.', 0)
   }
   const body = await response.json().catch(() => undefined)
+  if (response.status === 503) {
+    throw new ApiError('Queue storage is unavailable. Please try again later.', 503)
+  }
   if (response.status >= 500 || body === undefined) {
     throw new ApiError('The API is unavailable. Try refreshing in a moment.', response.status)
   }
@@ -32,7 +35,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  health: () => request<{ status: 'ok'; environment: string }>('/health'),
+  health: () => request<{ status: 'ok'; environment: string; storage?: 'postgres' }>('/health'),
   salonSnapshot: (id: string | null) => request<{ waiting: number; counters: number; token: Token | null }>(
     '/demo/queue/snapshot' + (id ? '?token_id=' + encodeURIComponent(id) : ''),
   ),

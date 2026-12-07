@@ -29,3 +29,12 @@ Milestones 0 through 2 are implemented as of 7 December 2026. Milestones 0 and 1
 - Supabase, persistent concurrency guarantees, authentication and WebSockets are future milestones.
 
 Review the pull request before merging. Milestone 3 awaits separate approval.
+
+## Milestone 3 checkpoint
+
+PR #2 was merged at `823b38a` before this milestone. The PostgreSQL adapter, private schema, checksum-tracked migrations, repeatable fictional seed and Windows integration guide are implemented. Milestone 3 awaits live Supabase verification.
+
+- **Python:** 26 non-database tests and five PostgreSQL integration tests passed. The full suite also passed on Python 3.11.9. Ruff and Python syntax compilation passed. The existing HTTPX TestClient deprecation warning remains.
+- **Database:** The five integration tests used a disposable loopback PostgreSQL 16.2 instance in Cloud. They covered migration and seed repeatability, schema isolation, lifecycle and FIFO, two independent connection races, rollback after an event write failed, and persistence from a fresh backend process.
+- **Frontend:** TypeScript, Vite build and 390 px / 1440 px Chromium flows passed with the same local PostgreSQL instance. An HTTP token snapshot also retained its token and position across a Uvicorn restart.
+- **Live gate:** The Supabase Session pooler has no verified native TCP route from Cloud. Windows TLS authentication, isolated integration tests, and the live restart check remain pending. No Supabase credentials or schema changes were used in Cloud.
