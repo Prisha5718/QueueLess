@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-do
 import { ArrowDown, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, Clock3, GraduationCap, HeartPulse, Landmark, ListOrdered, MapPin, Scissors, Search, Ticket, Wrench } from 'lucide-react'
 import { api, ApiError, type Token } from './api'
 import { DigitalToken } from './DigitalToken'
+import { Account, AccountNavigation, AuthForm, AuthProvider, Unauthorized } from './Auth'
 import { Simulator } from './Simulator'
 import './styles.css'
 
@@ -40,7 +41,7 @@ function Header() {
       <Link to="/">Home</Link><Link to="/#how">How it works</Link>
       <Link to="/#explore">Explore businesses</Link><Link to="/simulator">Simulator</Link><Link to="/#business">For businesses</Link>
     </nav>
-    <div className="nav-actions"><Link to="/login" className="login-link">Login</Link><Link to="/demo" className="button primary small">Get started <ArrowRight size={15} /></Link></div>
+    <div className="nav-actions"><AccountNavigation /><Link to="/demo" className="button primary small">Get started <ArrowRight size={15} /></Link></div>
   </div></header>
 }
 
@@ -194,10 +195,16 @@ function App() {
     <Route path="/" element={<Landing />} />
     <Route path="/demo" element={<Demo />} />
     <Route path="/simulator" element={<Simulator />} />
-    <Route path="/login" element={<Info title="Login is planned">The current demo uses a random identifier and works without an account.</Info>} />
+    <Route path="/login" element={<AuthForm key="login" />} />
+    <Route path="/register" element={<AuthForm key="register" register />} />
+    <Route path="/account" element={<Account />} />
+    <Route path="/account/customer" element={<Account role="customer" />} />
+    <Route path="/account/operator" element={<Account role="operator" />} />
+    <Route path="/account/admin" element={<Account role="organization_admin" />} />
+    <Route path="/unauthorized" element={<Unauthorized />} />
     <Route path="/privacy" element={<Info title="Demo privacy">The demo stores a random participant identifier and token ID in this tab. Queue storage depends on the backend mode. In-memory state resets on restart, while PostgreSQL retains demo history. Please use the demo without submitting personal information.</Info>} />
     <Route path="*" element={<Info title="Page not found">Return home using the navigation or open the queue demo.</Info>} />
   </Routes><Footer /></>
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><AuthProvider><App /></AuthProvider></BrowserRouter></StrictMode>)
