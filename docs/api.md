@@ -61,3 +61,9 @@ All listed routes use a verified Supabase Bearer token. The protected API is dis
 | PUT | `/operators/{user_id}/assignments` | Organization admin enables or disables a scoped counter assignment |
 
 See [Authentication and organization access](authentication.md) for configuration, bootstrapping and security boundaries.
+
+## Customer dashboard snapshot
+
+`GET /api/v1/organizations/{organization_id}/customer` requires a verified Bearer token and a customer membership in the selected private organization. It returns the organization, its active branches, services with queue availability and a prospective wait, all of the caller's active tokens, and the newest 25 terminal tokens with a `history_truncated` flag. Entries include branch and service names even if the branch was closed after issuance. Token ownership is derived from the verified subject. The response is marked `Cache-Control: no-store`.
+
+The existing organization service-join and token cancellation routes remain the write paths. Manual refresh reads another dashboard snapshot. A prospective wait describes joining at the back of the current queue. A token's wait describes its actual position. Both are computed by the existing engine and can be unavailable when counters are closed.

@@ -81,17 +81,28 @@ class QueueEngine:
             return TokenView(token, None, None)
         ahead = self.store.waiting[token.service_id].index(token.id)
         service = self.store.services[token.service_id]
+        return TokenView(token, ahead + 1, self._estimated_wait(service, ahead, now))
+
+    def _estimated_wait(self, service: Service, ahead: int, now: datetime) -> int | None:
         times = [
             self._remaining(counter, now) for counter in self._counters(service.id)
             if counter.status not in {CounterStatus.PAUSED, CounterStatus.CLOSED}
         ] if self._enabled(service) else []
         if not times:
-            return TokenView(token, ahead + 1, None)
+            return None
         heapify(times)
         duration = self._duration(service.id)
         for _ in range(ahead):
             heapreplace(times, times[0] + duration)
-        return TokenView(token, ahead + 1, ceil(times[0] / 60))
+        return ceil(times[0] / 60)
+
+    def queue_estimate(self, service_id: UUID) -> int | None:
+        """Estimate the wait for a new arrival at the tail of this service queue."""
+        with self.store.lock:
+            service = require(self.store.services, service_id, "Service")
+            if not service.accepting:
+                return None
+            return self._estimated_wait(service, len(self.store.waiting[service_id]), self.clock())
 
     def _event(self, kind: str, now: datetime, token: Token | None = None, counter: Counter | None = None) -> None:
         self.store.events.append(QueueEvent(

@@ -8,7 +8,7 @@ flowchart LR
     API --> Queue[Python QueueEngine]
     Queue -->|Memory mode| State[(Process memory)]
     Queue -->|PostgreSQL mode| DB[(PostgreSQL private schema)]
-    UI -. future sign-in .-> Auth[Supabase Auth]
+    UI -->|Email sign-in| Auth[Supabase Auth]
 ```
 
 ## Current architecture
@@ -18,3 +18,7 @@ React owns presentation and fetches state through the TypeScript API client. Fas
 ## Persistence
 
 The API chooses a storage mode explicitly. PostgreSQL runs the existing engine inside an organization-scoped transaction. SQL constraints enforce catalog relationships and uniqueness, with a private schema for backend access. Migrations and fictional seeds are explicit commands. See [PostgreSQL persistence](database.md) and [Windows verification](windows-postgres.md).
+
+## Customer dashboard
+
+The authenticated account routes the customer to `/account/customer`. The organization selector uses customer memberships from `/api/v1/me`. The dashboard endpoint takes the organization lock, verifies that membership and uses the existing queue engine to build a read snapshot. Branch and service selection lives in React, and joins and cancellations use the existing protected endpoints. Switching organizations unmounts the scoped snapshot. The displayed profile is keyed to the current session, so logout and account changes drop the previous customer's data. The dashboard uses manual refresh. No additional migration is required.

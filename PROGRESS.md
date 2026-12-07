@@ -55,7 +55,7 @@ The repository loads an organization's history and serializes its operations und
 
 ## Milestone 4 closure review
 
-Milestone 3 merged in PR #3 at `dd10d39d`. Milestone 4 adds Supabase Auth, PostgreSQL organization roles, and protected queue operations. PR #4 awaits the owner's merge decision.
+Milestone 3 merged in PR #3 at `dd10d39d`. Milestone 4 adds Supabase Auth, PostgreSQL organization roles, and protected queue operations. PR #4 merged at `f524e6c`.
 
 ### Owner-verified on Windows ARM64 and live Supabase
 
@@ -70,4 +70,12 @@ Milestone 3 merged in PR #3 at `dd10d39d`. Milestone 4 adds Supabase Auth, Postg
 - Ruff lint, Python compilation, TypeScript checking, production builds and Git whitespace checks passed. There is no frontend lint script. Chromium passed at 390 px and 1440 px using an intercepted Auth provider and the disposable API and database. Both public demos passed.
 - The Starlette HTTPX TestClient deprecation remains. One run also emitted a Pydantic alias metadata warning during a concurrent FastAPI test.
 
-Live multi-user RBAC and private counter assignment remain pending. These are covered by automation only. The owner chose to defer further hosted test accounts. The live database remains owner-managed. Milestone 5 awaits separate approval.
+Live multi-user RBAC and private counter assignment remain pending. These are covered by automation only. The owner chose to defer further hosted test accounts. The live database remains owner-managed.
+
+## Milestone 5 customer dashboard
+
+- Customers can select an organization, branch and service, see queue availability and estimates, join, refresh their digital tokens, confirm cancellation while waiting, and browse recent history.
+- The dashboard uses verified customer membership and token ownership. All active tokens and up to 25 terminal tokens appear for the selected organization. Switching organizations or signing out clears the displayed data.
+- All 41 backend tests passed on Python 3.11.9, including 12 disposable PostgreSQL integration tests. These covered customer role and token ownership, organization boundaries, queue restrictions, estimate and position changes, cancellation, and bounded history. Starlette emitted the existing HTTPX TestClient deprecation warning.
+- Chromium verified customer and demo flows at 390 px and 1440 px against the local API and disposable PostgreSQL with a simulated Auth provider. The checks exercised selection, closed queues, joining, refreshing, cancellation, history, role restrictions, and organization and account switching.
+- The dashboard uses manual refresh. Live customer dashboard verification, live multi-user RBAC and private counter assignment remain pending. No migration is required for Milestone 5.

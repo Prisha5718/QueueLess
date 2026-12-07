@@ -24,3 +24,9 @@ The state machine answers whether an action is legal. The lock makes the answer 
 For interview practice, explain why a deque is a good fit for removing the oldest customer, why it still needs a scan for arbitrary cancellation, and how a heap chooses the next counter without sorting the full counter list for each waiting customer. Then explain how PostgreSQL transactions and unique constraints could preserve those guarantees after adding more workers.
 
 Domain diagrams, a worked heap example and complexity details are in [Core queue engine](queue-engine.md).
+
+## Milestone 5 — One customer snapshot
+
+The customer screen reads a single organization snapshot so the catalog, waiting counts and token cards describe the same transaction. The backend derives identity from the Bearer token and includes only that subject's token records. Estimates reuse the queue engine's calculation with the number of people already waiting when previewing a new join. The active feed includes waiting, called and in-service tokens. Completed, cancelled and no-show tokens move to a newest-first history with a 25-record response limit.
+
+The repository still loads organization history to recreate the engine, so the response limit does not bound the underlying database work. Index-backed pagination and targeted reads can follow when real usage calls for them.

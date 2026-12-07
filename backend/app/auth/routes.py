@@ -12,6 +12,7 @@ from ..simulator_schemas import ActionRequest, AssignedToken, CallRequest, Count
 from .access import (
     Role, change_assignment, change_membership, denied, initialize_profile, organization_access, require_counter,
 )
+from .customer import CustomerDashboard, customer_dashboard
 from .identity import Identity, SupabaseVerifier, unauthenticated
 
 bearer = HTTPBearer(auto_error=False)
@@ -74,6 +75,12 @@ def protected_router(database: Database | None, verifier: SupabaseVerifier | Non
                 (user.id,),
             )
             return Profile(id=user.id, memberships=[Memberships(**row) for row in memberships])
+
+    @router.get("/organizations/{organization_id}/customer")
+    def customer(organization_id: UUID, user: User) -> CustomerDashboard:
+        with organization_access(database, organization_id, user.id, {Role.CUSTOMER}) as (conn, org, _):
+            with postgres_engine(conn, org) as engine:
+                return customer_dashboard(engine, org, user.id)
 
     @router.get("/organizations/{organization_id}/services")
     def services(organization_id: UUID, user: User) -> list[ServiceResponse]:

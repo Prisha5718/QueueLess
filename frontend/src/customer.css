@@ -1,0 +1,48 @@
+.customer-page { padding-block: clamp(26px,5vw,56px); min-height: 70vh; }
+.customer-hero { margin: 20px 0 24px; padding: clamp(20px,4vw,42px); background: #e6f1e8; border: 1px solid #d4e5d8; border-radius: 18px; }
+.customer-hero h1 { font-size: clamp(40px,6vw,67px); }
+.customer-hero p:last-child { margin-top: 12px; color: var(--muted); }
+.customer-identity { margin-top: 9px; font-size: 14px; overflow-wrap: anywhere; color: var(--teal); }
+.customer-select { display: grid; gap: 6px; font-weight: 750; font-size: 14px; }
+.customer-select select { min-height: 46px; width: 100%; border: 1px solid #a1b7a9; border-radius: 8px; padding: 8px 11px; background: white; }
+.customer-org { max-width: 420px; }
+.customer-refresh { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-block: 13px 18px; }
+.customer-refresh p { color: var(--teal); font-size: 14px; }
+.customer-error { background: #f6e5e2; color: #80352e; padding: 10px 13px; border-radius: 8px; margin-block: 10px; }
+.customer-grid { display: grid; grid-template-columns: minmax(0,1.12fr) minmax(0,1fr); gap: 15px; align-items: start; }
+.customer-panel { min-width: 0; padding: clamp(16px,3vw,27px); border: 1px solid var(--line); border-radius: 14px; background: white; }
+.customer-panel-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 15px; }
+.customer-panel-heading svg { color: var(--teal); flex-shrink: 0; }
+.customer-panel h2 { font-size: clamp(24px,3vw,31px); }
+.customer-location { color: var(--muted); margin-top: 6px; font-size: 13px; }
+.customer-services { margin-top: 17px; }
+.customer-services legend { font-weight: 750; margin-bottom: 7px; }
+.customer-service { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 10px; min-height: 54px; margin-top: 6px; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; }
+.customer-service:has(input:checked) { background: #edf6ef; border-color: #53947c; }
+.customer-service input { accent-color: var(--teal); }
+.customer-service small, .customer-history-list small { display: block; color: var(--muted); }
+.customer-service-state { color: var(--muted); font-size: 12px; text-align: right; }
+.customer-queue-detail { margin-top: 16px; padding: 13px; background: #f0f5f0; border-radius: 9px; }
+.customer-queue-detail h3 { font-size: 17px; font-weight: 750; }
+.customer-queue-detail p, .customer-no-access p { margin-block: 9px; color: var(--muted); font-size: 14px; }
+.customer-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 9px; }
+.customer-metrics div { border-radius: 7px; padding: 7px 8px; background: #fff; }
+.customer-metrics dt { font-size: 12px; color: var(--muted); display: flex; gap: 4px; align-items: center; }
+.customer-metrics dt svg { flex-shrink: 0; }
+.customer-metrics dd { font-weight: 800; font-size: 19px; }
+.customer-empty { color: var(--muted); padding: 14px; border-radius: 9px; background: #f3f7f3; line-height: 1.5; }
+.customer-empty svg { color: var(--teal); margin-bottom: 7px; }
+.customer-token-list { display: grid; gap: 15px; }
+.customer-token .digital-token { width: 100%; box-shadow: none; padding: clamp(13px,2vw,21px); }
+.customer-token > button { margin-top: 7px; }
+.customer-history { grid-column: 1 / -1; }
+.customer-history-list li { display: grid; grid-template-columns: minmax(75px,.55fr) minmax(0,1.4fr) minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
+.customer-history-list time { font-size: 13px; color: var(--muted); }
+.customer-history-list strong { color: var(--teal); }
+@media (max-width: 765px) { .customer-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .customer-history-list li { grid-template-columns: 1fr auto; gap: 5px 8px; }
+  .customer-history-list li > span:not(.token-badge) { grid-column: 1 / -1; grid-row: 2; }
+  .customer-history-list time { grid-column: 1 / -1; grid-row: 3; }
+  .customer-history-list .token-badge { grid-column: 2; grid-row: 1; }
+}
