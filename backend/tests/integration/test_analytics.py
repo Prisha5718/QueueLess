@@ -38,6 +38,9 @@ def test_analytics_scope_and_committed_observations(database, identity_server):
         assert client.get(query, headers=headers(operator)).status_code == 403
         assert client.get(query, headers=headers(admin), params={"branch": catalog.second.branch}).status_code == 404
         assert client.get(query, headers=headers(admin), params={"counter": catalog.second.counter}).status_code == 404
+        assert client.get(query, headers=headers(admin), params={
+            "counter": catalog.annex.counter, "service": catalog.main.service,
+        }).status_code == 404
         assert client.get(query, headers=headers(admin), params={"start": "2025-01-01", "end": "2026-01-01"}).status_code == 422
         created = client.post(path, headers=headers(customer))
         assert created.status_code == 201
@@ -121,3 +124,33 @@ def test_milestone_seven_upgrade_preserves_unobserved_history(database, monkeypa
     with database.transaction() as conn:
         assert conn.execute("SELECT status FROM tokens WHERE id=%s", (identifier,)).fetchone()["status"] == "cancelled"
         assert conn.execute("SELECT count(*) AS total FROM wait_observations").fetchone()["total"] == 0
+
+
+def test_analytics_uses_local_midnight_at_dst_boundaries(database, identity_server):
+    app, headers = identity_server
+    catalog = fixture_catalog(database)
+    administrator = uuid4()
+    with database.transaction() as conn:
+        initialize_profile(conn, administrator)
+        change_membership(conn, catalog.organization, administrator, Role.ADMIN, True)
+        for ordinal, stamp in enumerate((
+            "2025-03-09 04:59:59+00", "2025-03-09 05:00:00+00",
+            "2025-03-10 03:59:59+00", "2025-03-10 04:00:00+00",
+            "2025-11-02 03:59:59+00", "2025-11-02 05:30:00+00",
+            "2025-11-02 06:30:00+00", "2025-11-03 05:00:00+00",
+        ), start=1):
+            conn.execute(
+                """INSERT INTO tokens (id,number,ordinal,participant_id,organization_id,branch_id,service_id,
+                     status,created_at,cancelled_at) VALUES (%s,%s,%s,%s,%s,%s,%s,'cancelled',%s,%s)""",
+                (uuid4(), f"DST-{ordinal}", ordinal, uuid4(), catalog.organization,
+                 catalog.main.branch, catalog.main.service, stamp, stamp),
+            )
+    with TestClient(app) as client:
+        for day, hours in (("2025-03-09", {"0": 1, "23": 1}), ("2025-11-02", {"1": 2})):
+            result = client.get(f"/api/v1/organizations/{catalog.organization}/analytics",
+                                headers=headers(administrator),
+                                params={"start": day, "end": day, "timezone": "America/New_York"})
+            assert result.status_code == 200
+            report = result.json()
+            assert report["summary"]["issued"] == 2
+            assert {row["key"]: row["issued"] for row in report["hours"]} == hours

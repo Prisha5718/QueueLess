@@ -13,3 +13,5 @@ Observed prediction error uses the stored prediction-time estimates. Reports inc
 ## Local measurements
 
 Seven sequential 90-day aggregate requests over 10,000 fictional cancelled token rows on disposable local PostgreSQL took a median 28.3 ms (26.4–35.0 ms). This measured query work, connection setup and response-model construction in Python. It excluded browser and network overhead and used one service with no populated session durations. This is a development measurement, not a production capacity estimate.
+
+The service and counter filters must belong to the same branch when selected together. Their current eligibility mapping is not required for historical attribution because assignments can change after service. Closure tests cover the 23-hour spring transition and repeated 01:00 interval on the 25-hour fall transition in America/New_York.

@@ -45,7 +45,10 @@ class WaitModel:
 def load_model(path: Path = MODEL_PATH) -> WaitModel | None:
     try:
         with path.open("rb") as source:
-            artifact = json.loads(source.read(65_537))
+            data = source.read(65_537)
+        if len(data) > 65_536:
+            return None
+        artifact = json.loads(data)
         metadata = artifact["metadata"]
         trained = datetime.fromisoformat(metadata["trained_at"])
         algorithm = metadata["algorithm"]
@@ -100,5 +103,11 @@ class PredictionService:
     def estimate(self, organization: UUID, features: Features) -> tuple[int | None, str | None]:
         if self.model is None or self.demo_organization != organization:
             return None, None
-        seconds = self.model.predict(features)
-        return (None, None) if seconds is None else (seconds, self.model.metadata["version"])
+        try:
+            seconds = self.model.predict(features)
+            if seconds is not None and isfinite(seconds) and 0 <= seconds <= MAX_WAIT_SECONDS:
+                return seconds, self.model.metadata["version"]
+        except Exception:
+            # Advisory inference must never prevent a queue operation.
+            pass
+        return None, None

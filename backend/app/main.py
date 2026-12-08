@@ -1,5 +1,4 @@
 from typing import Literal
-from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import FastAPI, Request
@@ -13,7 +12,7 @@ from .auth.identity import SupabaseVerifier
 from .auth.routes import protected_router
 from .engine.models import MissingRecord
 from .prediction.model import PredictionService, load_model
-from .persistence.database import Database, StorageUnavailable
+from .persistence.database import Database, StorageUnavailable, is_loopback_dsn
 from .queue import DemoQueue, QueueConflict, Status, Token
 from .simulator_routes import simulator_router
 
@@ -78,12 +77,9 @@ def create_app(settings: Settings | None = None, *, database_schema: str = "queu
     )
     app = FastAPI(title="QueueLess", version="0.1.0")
     model_scope = settings.synthetic_model_organization
-    try:
-        loopback = urlsplit(settings.database_url.get_secret_value()).hostname in {"localhost", "127.0.0.1", "::1"}
-    except ValueError:
-        loopback = False
     predictions = PredictionService()
-    if model_scope and loopback and database and settings.environment in {"development", "test"}:
+    if (model_scope and database and is_loopback_dsn(database.dsn)
+            and settings.environment in {"development", "test"}):
         predictions = PredictionService(load_model(), model_scope)
     app.include_router(protected_router(database, verifier, predictions))
 

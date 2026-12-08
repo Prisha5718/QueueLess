@@ -23,3 +23,18 @@ Observations are ordered chronologically and split at the 60% and 80% observatio
 The interaction model uses four fixed queue and counter transformations alongside the six base features. Validation selected it in both cohorts. **Mixed-demand activation was rejected.** The model missed the MAE, RMSE and bias gates. It also underperformed for the highest-duration fictional service and on short queues. **Quiet activation was accepted for an isolated synthetic demonstration only.** Its test cohort includes only three long-queue examples, so its performance in congestion remains uncertain. In observed operation the baseline remains active.
 
 Reproduce the two reports using the [training commands](ml-prediction.md). The CLI emits per-scenario errors, including short and long queues. Testing against authorized data from later time windows, different organizations and changing counter schedules is needed before considering real use.
+
+## Closure audit of evaluation populations
+
+The original candidate selection, regularization strengths, split, seeds and quality thresholds were preserved. Validation chose each candidate's regularization strength and then selected the interaction model. The final test set supplied a one-time accept or reject decision for that frozen selection. The closure replay adds reporting on the same held-out rows. It does not supply a second independent test, trigger a new selection, or retune the acceptance policy. Evaluate any future change on newly reserved data.
+
+All values below are MAE / RMSE in minutes. “Covered” means inference returned a finite, in-bounds prediction. Within each covered comparison, ML and baseline use identical rows. Across all eligible rows, the modeled policy uses the original baseline on uncovered rows.
+
+| Cohort and candidate | Covered / eligible | ML-only on covered | Baseline on same covered rows | ML with fallback, all eligible | Baseline, all eligible |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mixed, Ridge | 535 / 650 (82.3%) | 29.932 / 36.574 | 21.091 / 27.872 | 30.085 / 36.626 | 22.808 / 29.662 |
+| Mixed, Ridge + interactions | 534 / 650 (82.2%) | 22.359 / 29.155 | 20.969 / 27.700 | 23.950 / 30.787 | 22.808 / 29.662 |
+| Quiet, Ridge | 708 / 708 (100%) | 0.944 / 1.505 | 1.955 / 2.364 | 0.944 / 1.505 | 1.955 / 2.364 |
+| Quiet, Ridge + interactions | 708 / 708 (100%) | 0.902 / 1.512 | 1.955 / 2.364 | 0.902 / 1.512 | 1.955 / 2.364 |
+
+The gate and its per-slice check compare the fallback-inclusive policy to the baseline on the same eligible rows in each slice. The additional paired slice results are diagnostic and leave the decision unchanged. Mixed demand still fails, even when the comparison is limited to covered rows. Quiet demand remains eligible for a local synthetic demonstration only.

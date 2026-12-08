@@ -150,7 +150,10 @@ def analytics(conn: Connection, org: UUID, zone: ReportingZone, days: int, start
            AND (%(counter)s::uuid IS NULL OR EXISTS(
                    SELECT 1 FROM counters c JOIN branches b ON b.id=c.branch_id
                    WHERE c.id=%(counter)s AND b.organization_id=%(org)s
-                     AND (%(branch)s::uuid IS NULL OR b.id=%(branch)s))) AS valid""", filters,
+                     AND (%(branch)s::uuid IS NULL OR b.id=%(branch)s)
+                     AND (%(service)s::uuid IS NULL OR EXISTS (
+                         SELECT 1 FROM services s WHERE s.id=%(service)s AND s.branch_id=c.branch_id
+                     )))) AS valid""", filters,
     ).fetchone()["valid"]:
         raise MissingRecord("Analytics filter not found in this scope.")
     catalog = {}

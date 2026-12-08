@@ -9,7 +9,6 @@ from heapq import heappop, heappush
 from math import ceil, isfinite, sqrt
 from pathlib import Path
 from statistics import mean, median
-from urllib.parse import urlsplit
 from uuid import UUID, uuid5
 
 from ..engine.catalog import catalog_id
@@ -167,15 +166,29 @@ def fit(rows: list[dict], algorithm: str, penalty: float) -> tuple[tuple[float, 
     return weights, label_center - sum(w * center for w, center in zip(weights, centers))
 
 
-def predictions(rows: list[dict], model: WaitModel) -> tuple[list[float], float]:
-    estimates = []
-    used = 0
-    for row in rows:
-        features = Features(**row["features"])
-        value = model.predict(features)
-        used += value is not None
-        estimates.append(features.baseline_seconds if value is None else value)
-    return estimates, used / len(rows)
+def predictions(rows: list[dict], model: WaitModel) -> list[int | None]:
+    return [model.predict(Features(**row["features"])) for row in rows]
+
+
+def baseline(rows) -> list[int]:
+    return [row["features"]["baseline_seconds"] for row in rows]
+
+
+def comparative_metrics(rows, estimates) -> dict:
+    baseline_values = baseline(rows)
+    covered = [(row, estimate) for row, estimate in zip(rows, estimates, strict=True) if estimate is not None]
+    covered_rows = [row for row, _ in covered]
+    forecasts = [standard if estimate is None else estimate
+                 for standard, estimate in zip(baseline_values, estimates, strict=True)]
+    return {
+        "n": len(rows),
+        "covered": len(covered),
+        "coverage": len(covered) / len(rows),
+        "ml_only": metrics(covered_rows, [estimate for _, estimate in covered]) if covered else None,
+        "baseline_on_covered": metrics(covered_rows, baseline(covered_rows)) if covered else None,
+        "fallback_inclusive": metrics(rows, forecasts),
+        "baseline_all": metrics(rows, baseline_values),
+    }
 
 
 def metrics(rows: list[dict], estimates: list[float]) -> dict:
@@ -197,18 +210,21 @@ def train(dataset: dict) -> dict:
         raise ValueError("Insufficient observations after chronological label embargo.")
     fitted = {}
     validation_metrics = {}
-    test_metrics = {"baseline": metrics(test, [row["features"]["baseline_seconds"] for row in test])}
+    test_metrics = {"baseline": metrics(test, baseline(test))}
     vectors = list(zip(*(Features(**row["features"]).vector() for row in training), strict=True))
     lower, upper = tuple(map(min, vectors)), tuple(map(max, vectors))
     for algorithm in CANDIDATES:
         candidates = [WaitModel({"algorithm": algorithm}, *fit(training, algorithm, penalty), lower, upper)
                       for penalty in (1, 10, 100)]
-        scored = [(metrics(validation, predictions(validation, model)[0]), model) for model in candidates]
+        scored = [(comparative_metrics(validation, predictions(validation, model))["fallback_inclusive"], model) for model in candidates]
         validation_metrics[algorithm], fitted[algorithm] = min(scored, key=lambda value: value[0]["mae_min"])
     selected = min(CANDIDATES, key=lambda candidate: validation_metrics[candidate]["mae_min"])
+    comparisons = {}
     for algorithm in CANDIDATES:
-        test_metrics[algorithm] = metrics(test, predictions(test, fitted[algorithm])[0])
-    forecasts, coverage = predictions(test, fitted[selected])
+        comparisons[algorithm] = comparative_metrics(test, predictions(test, fitted[algorithm]))
+        test_metrics[algorithm] = comparisons[algorithm]["fallback_inclusive"]
+    forecasts = predictions(test, fitted[selected])
+    coverage = comparisons[selected]["coverage"]
     slices = {}
     for label, include in {
         "short": lambda row: row["features"]["ahead"] <= 2,
@@ -218,8 +234,9 @@ def train(dataset: dict) -> dict:
         subset = [(row, value) for row, value in zip(test, forecasts) if include(row)]
         if subset:
             examples, values = zip(*subset)
-            slices[label] = {"n": len(examples), "model": metrics(examples, values),
-                             "baseline": metrics(examples, [row["features"]["baseline_seconds"] for row in examples])}
+            comparison = comparative_metrics(examples, values)
+            slices[label] = {**comparison, "model": comparison["fallback_inclusive"],
+                             "baseline": comparison["baseline_all"]}
     model = fitted[selected]
     stamp = hashlib.sha256(json.dumps(dataset, sort_keys=True).encode()).hexdigest()[:12]
     metadata = {
@@ -227,7 +244,7 @@ def train(dataset: dict) -> dict:
         "feature_schema": SCHEMA_VERSION, "profile": dataset.get("profile"), "trained_at": datetime.now(UTC).isoformat(),
         "counts": {"total": len(dataset["rows"]), "eligible": len(rows), "train": len(training),
                    "validation": len(validation), "test": len(test)},
-        "test": test_metrics, "validation": validation_metrics, "slices": slices,
+        "test": test_metrics, "test_populations": comparisons, "validation": validation_metrics, "slices": slices,
         "prediction_coverage": coverage, "python": platform.python_version(),
     }
     metadata["accepted"] = passes_gate(test_metrics["baseline"], test_metrics[selected]) and passes_scope(metadata)
@@ -239,11 +256,11 @@ def train(dataset: dict) -> dict:
 
 def export_local(organization: UUID, limit: int) -> dict:
     from ..main import Settings
-    from ..persistence.database import Database
+    from ..persistence.database import Database, is_loopback_dsn
 
     settings = Settings()
     dsn = settings.database_url.get_secret_value()
-    if urlsplit(dsn).hostname not in {"localhost", "127.0.0.1", "::1"}:
+    if not is_loopback_dsn(dsn):
         raise ValueError("Export requires an authorized database on loopback.")
     with Database(dsn).transaction() as conn:
         rows = conn.execute(
