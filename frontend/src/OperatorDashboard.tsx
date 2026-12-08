@@ -25,7 +25,17 @@ function CounterDesk({ counters, busy, mutate }: Workspace & { busy: boolean; mu
   const branch = branches.find(([id]) => id === branchId) ?? branches[0]
   const choices = counters.filter(c => c.branch_id === branch[0])
   const counter = choices.find(c => c.id === counterId) ?? choices[0]
+  const waiting = new Map(choices.flatMap(c => c.queues.map(queue => [queue.id, queue.waiting] as const)))
   return <>
+    <section className="staff-card staff-overview">
+      <h2>{branch[1]} overview</h2>
+      <dl className="staff-metrics">
+        <div><dt>Waiting in assigned queues</dt><dd>{Array.from(waiting.values()).reduce((sum, count) => sum + count, 0)}</dd></div>
+        <div><dt>Available assigned counters</dt><dd>{choices.filter(c => c.status === 'available').length}</dd></div>
+        <div><dt>In service at assigned counters</dt><dd>{choices.filter(c => c.status === 'busy').length}</dd></div>
+        <div><dt>Completed at assigned counters</dt><dd>{choices.reduce((sum, c) => sum + c.handled.completed, 0)}</dd></div>
+      </dl>
+    </section>
     <div className="staff-selectors">
       <label className="staff-field">Assigned branch<select value={branch[0]} onChange={event => {
         setBranch(event.target.value)

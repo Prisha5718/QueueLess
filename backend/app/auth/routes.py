@@ -2,13 +2,15 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from psycopg import Connection
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, UUID4
 
-from ..engine.models import CounterAction, MissingRecord, QueueConflict, ServiceAction
+from ..business.service import ActivationInput, BusinessInput, Publication, discover, lock_enrollment, publish, redeem
+from ..engine.models import CounterAction, MissingRecord, Organization, QueueConflict, ServiceAction
 from ..persistence.database import Database, StorageUnavailable
 from ..persistence.repository import postgres_engine
 from ..prediction.features import SCHEMA_VERSION, capture
@@ -20,6 +22,7 @@ from .access import (
 from .analytics import Analytics, ReportingZone, analytics
 from .customer import CustomerDashboard, customer_dashboard
 from .identity import Identity, SupabaseVerifier, unauthenticated
+from .local import LocalIdentity
 from .realtime import Inbox, StreamHub, inbox, mark_read
 
 from .workspaces import (
@@ -58,8 +61,23 @@ class OperatorCall(CallRequest):
     expected_token_id: UUID4 | None = None
 
 
+def issue_token(conn: Connection, org: Organization, user: UUID, service_id: UUID,
+                predictions: PredictionService) -> TokenResponse:
+    with postgres_engine(conn, org) as engine:
+        features = capture(engine, service_id)
+        view = engine.join(service_id, user)
+        estimate, version = predictions.estimate(org.id, features)
+    conn.execute(
+        """INSERT INTO wait_observations
+           (token_id,schema_version,features,baseline_seconds,predicted_seconds,model_version)
+           VALUES (%s,%s,%s,%s,%s,%s)""",
+        (view.token.id, SCHEMA_VERSION, Jsonb(features.record()), features.baseline_seconds, estimate, version),
+    )
+    return TokenResponse.from_view(view)
+
+
 def protected_router(
-    database: Database | None, verifier: SupabaseVerifier | None, predictions: PredictionService = PredictionService(),
+    database: Database | None, verifier: SupabaseVerifier | LocalIdentity | None, predictions: PredictionService = PredictionService(),
 ) -> APIRouter:
     router = APIRouter(prefix="/api/v1", tags=["Authenticated QueueLess"])
     streams = StreamHub(predictions)
@@ -86,6 +104,84 @@ def protected_router(
                 (user.id,),
             )
             return Profile(id=user.id, memberships=[Memberships(**row) for row in memberships])
+
+    def product_database() -> Database:
+        if database is None:
+            raise StorageUnavailable("Business discovery requires PostgreSQL.")
+        return database
+
+    @router.get("/businesses")
+    def businesses(q: Annotated[str, Query(max_length=100)] = "",
+                   location: Annotated[str, Query(max_length=100)] = "",
+                   category: Annotated[str, Query(max_length=40)] = "",
+                   offset: Annotated[int, Query(ge=0, le=2000)] = 0, open_only: bool = False) -> dict:
+        with product_database().transaction() as conn:
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            return discover(conn, q, location, category, offset, open_only=open_only)
+
+    @router.get("/businesses/{organization_id}")
+    def business(organization_id: UUID) -> dict:
+        with product_database().transaction() as conn:
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            return discover(conn, identifier=organization_id)
+
+    @router.post("/businesses/activation", status_code=201)
+    def activate(data: ActivationInput, user: User,
+                 credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> UUID:
+        email = user.email
+        if isinstance(verifier, SupabaseVerifier) and credentials:
+            email = verifier.verified_email(credentials.credentials, user.id)
+        if not email:
+            raise unauthenticated()
+        return redeem(product_database(), user.id, email, data)
+
+    @router.post("/businesses/{organization_id}/services/{service_id}/enroll", status_code=201)
+    def enroll(organization_id: UUID, service_id: UUID, user: User) -> TokenResponse:
+        with product_database().transaction() as conn:
+            org = lock_enrollment(conn, organization_id, user.id)
+            return issue_token(conn, org, user.id, service_id, predictions)
+
+    @router.get("/organizations/{organization_id}/publication")
+    def publication(organization_id: UUID, user: User) -> dict:
+        with organization_access(database, organization_id, user.id, {Role.ADMIN}, read_only=True) as (conn, org, _):
+            row = conn.execute(
+                """SELECT category, description, published, enrollment_open,
+                   EXISTS (SELECT 1 FROM business_activation_codes
+                           WHERE organization_id=%s AND redeemed_by=%s) AS can_assign_self
+                   FROM business_profiles WHERE organization_id=%s""", (org.id, user.id, org.id),
+            ).fetchone()
+            if not row:
+                raise MissingRecord("Set up a business profile before publishing.")
+            return {"name": org.name, **row}
+
+    @router.put("/organizations/{organization_id}/publication", status_code=204)
+    def change_publication(organization_id: UUID, data: Publication, user: User) -> Response:
+        with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, _):
+            publish(conn, org.id, data)
+        return Response(status_code=204)
+
+    @router.put("/organizations/{organization_id}/business-profile", status_code=204)
+    def business_profile(organization_id: UUID, data: BusinessInput, user: User) -> Response:
+        with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, _):
+            if not conn.execute(
+                "UPDATE business_profiles SET category=%s,description=%s WHERE organization_id=%s",
+                (data.category, data.description, org.id),
+            ).rowcount:
+                raise MissingRecord("Business profile not found.")
+            conn.execute("UPDATE organizations SET name=%s,description=%s WHERE id=%s",
+                         (data.name, data.description, org.id))
+        return Response(status_code=204)
+
+    @router.put("/organizations/{organization_id}/owner-assignment", status_code=204)
+    def owner_assignment(organization_id: UUID, data: AssignmentChange, user: User) -> Response:
+        with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, roles):
+            if Role.OPERATOR not in roles or not conn.execute(
+                "SELECT 1 FROM business_activation_codes WHERE organization_id=%s AND redeemed_by=%s",
+                (org.id, user.id),
+            ).fetchone():
+                raise denied()
+            change_assignment(conn, org.id, user.id, data.branch_id, data.counter_id, data.enabled)
+        return Response(status_code=204)
 
     @router.get("/organizations/{organization_id}/events/{role}", response_class=StreamingResponse)
     async def events(organization_id: UUID, role: Role, user: User) -> StreamingResponse:
@@ -135,17 +231,12 @@ def protected_router(
     @router.post("/organizations/{organization_id}/services/{service_id}/join", status_code=201)
     def join(organization_id: UUID, service_id: UUID, user: User) -> TokenResponse:
         with organization_access(database, organization_id, user.id, {Role.CUSTOMER}) as (conn, org, _):
-            with postgres_engine(conn, org) as engine:
-                features = capture(engine, service_id)
-                view = engine.join(service_id, user.id)
-                estimate, version = predictions.estimate(org.id, features)
-            conn.execute(
-                """INSERT INTO wait_observations
-                   (token_id,schema_version,features,baseline_seconds,predicted_seconds,model_version)
-                   VALUES (%s,%s,%s,%s,%s,%s)""",
-                (view.token.id, SCHEMA_VERSION, Jsonb(features.record()), features.baseline_seconds, estimate, version),
-            )
-            return TokenResponse.from_view(view)
+            if conn.execute(
+                """SELECT 1 FROM public_enrollments e JOIN business_profiles p ON p.organization_id=e.organization_id
+                   WHERE e.organization_id=%s AND e.user_id=%s AND NOT p.enrollment_open""", (org.id, user.id),
+            ).fetchone():
+                raise QueueConflict("This business has paused public enrollment.")
+            return issue_token(conn, org, user.id, service_id, predictions)
 
     def customer_token(organization_id: UUID, token_id: UUID, user: Identity, cancel: bool) -> TokenResponse:
         with organization_access(database, organization_id, user.id, {Role.CUSTOMER}) as (conn, org, _):
@@ -281,6 +372,9 @@ def protected_router(
             if user_id == user.id:
                 raise denied()
             change_membership(conn, organization_id, user_id, Role(request.role), request.enabled)
+            if request.role == Role.CUSTOMER and request.enabled:
+                conn.execute("DELETE FROM public_enrollments WHERE organization_id=%s AND user_id=%s",
+                             (organization_id, user_id))
         return Response(status_code=204)
 
     @router.put("/organizations/{organization_id}/operators/{user_id}/assignments", status_code=204)

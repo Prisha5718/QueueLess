@@ -1,6 +1,6 @@
 # QueueLess development roadmap
 
-Milestones 0 through 9 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
+Milestones 0 through 10 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
 
 | Milestone and objective | Prerequisites | Scope and deliverables | Technologies | Acceptance and verification | Non-goals |
 | --- | --- | --- | --- | --- | --- |
@@ -14,6 +14,8 @@ Milestones 0 through 9 are the current approved scope. Each later milestone requ
 | 7 · Real-Time Updates and Smart Notifications | 6 and approval | Scoped SSE, resynchronization, durable inbox and optional browser alerts | FastAPI, React, PostgreSQL | Verify multi-role updates, ownership, deduplication and reconnect recovery | Hosted rollout, background push, QR and prediction |
 | 8 · Analytics and Intelligent Wait Prediction | 7 and approval | Operational reporting and evaluated wait estimates | PostgreSQL, FastAPI, React | Compare estimates against a baseline and reconcile reports with observed outcomes | Hosted rollout |
 | 9 · Final Testing, Deployment and Portfolio Preparation | 8 and approval | Readiness review, approved deployment and portfolio evidence | Pytest, Chromium, deployment tooling | Verify staging, security and the approved release workflow | Optional QR features |
+
+| 10 · Real-world product experience | 9 and approval | Separate authentication journeys, business activation, setup and publication, catalog discovery and enrollment, local product workflow and UI redesign | React, PostgreSQL, FastAPI, Supabase Auth | Verify onboarding through completed service on isolated PostgreSQL and review desktop and mobile screenshots | Hosted rollout and approval-gated database changes |
 
 QR generation, scanning and entry are optional future enhancements outside the required roadmap.
 

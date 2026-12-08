@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Building2, Clock3, History, RefreshCw, Ticket, UsersRound } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from './api'
 import { LiveStatus } from './live'
 import { Notifications, type Inbox } from './Notifications'
@@ -141,7 +141,8 @@ function OrganizationQueues({ organization, accessToken, subject }: {
 }
 
 function CustomerSpaces({ organizations, accessToken, subject }: { organizations: Organization[]; accessToken: string; subject: string }) {
-  const [selected, setSelected] = useState('')
+  const [params] = useSearchParams()
+  const [selected, setSelected] = useState(params.get('organization') ?? '')
   const organization = organizations.find(item => item.id === selected) ?? organizations[0]
   return <>
     <label className="customer-select customer-org">Organization
@@ -164,13 +165,14 @@ export function CustomerDashboard() {
       <h1>Welcome back.</h1>
       {session?.user.email && <p className="customer-identity">{session.user.email}</p>}
       <p>Find a service, join its queue, and track your turn.</p>
+      <div className="actions"><Link className="button primary" to="/businesses">Find a business</Link>{organizations.length > 0 && <a className="button outline" href="#history-heading">Token history</a>}</div>
     </header>
     {loading && <p role="status">Loading your customer access…</p>}
     {error && <div className="customer-panel"><p role="alert" className="customer-error">{error}</p>
       <button className="button outline" onClick={retry}>Retry</button></div>}
     {!loading && profile && !organizations.length && <section className="customer-panel customer-no-access">
-      <h2>Customer access required</h2>
-      <p>You don’t have a customer membership. Ask an organization administrator to grant customer access.</p>
+      <h2>No queues yet</h2>
+      <p>Find a business with online enrollment to get your first digital token.</p>
     </section>}
     {profile && session && organizations.length > 0 &&
       <CustomerSpaces key={profile.id} organizations={organizations} accessToken={session.access_token} subject={profile.id} />}

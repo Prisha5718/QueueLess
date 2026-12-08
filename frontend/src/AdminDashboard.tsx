@@ -1,6 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Building2, BarChart3, UsersRound } from 'lucide-react'
 import { Analytics } from './Analytics'
+import { Link } from 'react-router-dom'
+import { BusinessFields, readBusiness, useProductData } from './Business'
 import { StaffDashboard, type StaffRequest } from './StaffDashboard'
 
 type Branch = { id: string; name: string; location: string; active: boolean }
@@ -32,7 +34,7 @@ function Editor<T extends { id: string; name: string }>({ entity, entries, child
 }) {
   const [selection, setSelection] = useState('')
   const entry = entries.find(item => item.id === selection)
-  return <section className="staff-card">
+  return <section id={entity} className="staff-card">
     <h2>{label(entity)} management</h2>
     <label className="staff-field">{label(entity)} to edit<select value={entry?.id ?? ''} onChange={event => setSelection(event.target.value)}>
       <option value="">Create {entity}</option>
@@ -77,7 +79,8 @@ function BranchField({ branches, id, setId, fixed }: {
 }
 
 function ServiceForm({ service, data, busy, mutate }: { service?: Service; data: Workspace; busy: boolean; mutate: Mutate }) {
-  const [branch, setBranch] = useState(service?.branch_id ?? data.branches[0]?.id ?? '')
+  const [branchId, setBranch] = useState(service?.branch_id ?? '')
+  const branch = data.branches.find(item => item.id === branchId)?.id ?? data.branches[0]?.id ?? ''
   if (!data.branches.length) return <p>Create a branch before adding a service.</p>
   return <CatalogForm entity="service" entry={service} busy={busy} mutate={mutate}
     serialize={form => ({ branch_id: branch, prefix: field(form, 'prefix'), minutes: Number(form.get('minutes')),
@@ -94,7 +97,8 @@ function ServiceForm({ service, data, busy, mutate }: { service?: Service; data:
 }
 
 function CounterForm({ counter, data, busy, mutate }: { counter?: Counter; data: Workspace; busy: boolean; mutate: Mutate }) {
-  const [branch, setBranch] = useState(counter?.branch_id ?? data.branches[0]?.id ?? '')
+  const [branchId, setBranch] = useState(counter?.branch_id ?? '')
+  const branch = data.branches.find(item => item.id === branchId)?.id ?? data.branches[0]?.id ?? ''
   if (!data.branches.length) return <p>Create a branch before adding a counter.</p>
   return <CatalogForm entity="counter" entry={counter} busy={busy} mutate={mutate}
     serialize={form => ({ branch_id: branch, service_ids: form.getAll('eligible') })}
@@ -112,7 +116,7 @@ function CounterForm({ counter, data, busy, mutate }: { counter?: Counter; data:
 function Members({ data, busy, profileId, mutate }: { data: Workspace; busy: boolean; profileId: string; mutate: Mutate }) {
   const change = (user: string, role: string, enabled: boolean) => mutate(api =>
     api('/members/' + user, 'PUT', { role, enabled }))
-  return <section className="staff-card">
+  return <section id="staff" className="staff-card">
     <div className="staff-heading"><UsersRound size={20} aria-hidden="true" /><h2>Organization members</h2></div>
     <p>Ask the person to sign in to QueueLess and share their profile UUID from their account page.</p>
     <form onSubmit={event => submit(event, form => change(field(form, 'profile'), field(form, 'role'), true))}>
@@ -217,9 +221,71 @@ function AdminViews({ organization, token, ...props }: Parameters<typeof AdminSp
 }) {
   const [showAnalytics, setShowAnalytics] = useState(false)
   return <>
+    <nav className="workspace-menu" aria-label="Business management">
+      <a href="#publication">Business settings</a><a href="#branch">Branches</a><a href="#service">Services</a>
+      <a href="#counter">Counters</a><a href="#staff">Staff</a>
+    </nav>
+    <PublicationPanel key={organization + token} token={token} organization={organization} {...props} />
     <button className="button outline analytics-switch" type="button" aria-expanded={showAnalytics}
       onClick={() => setShowAnalytics(value => !value)}>{showAnalytics ? 'Hide analytics' : 'Open analytics'}</button>
     {showAnalytics && <Analytics organization={organization} token={token} />}
     <AdminSpace {...props} />
   </>
+}
+
+type Publication = {
+  name: string; category: string; description: string
+  published: boolean; enrollment_open: boolean; can_assign_self: boolean
+}
+
+function PublicationPanel({ token, organization, data, busy, mutate, profileId }: Parameters<typeof AdminSpace>[0] & {
+  organization: string; token: string
+}) {
+  const { data: profile, error, retry } = useProductData<Publication>('/organizations/' + organization + '/publication', token)
+  const [counterId, setCounterId] = useState('')
+  const eligible = data.counters.filter(c => data.branches.some(b => b.id === c.branch_id && b.active) && c.service_ids.length)
+  const counter = eligible.find(item => item.id === counterId) ?? eligible[0]
+  const assigned = counter && data.assignments.some(item => item.user_id === profileId && item.counter_id === counter.id)
+  if (!profile) return <section id="publication" className="staff-card">
+    <h2>Business settings</h2>
+    {error ? <><p>{error}</p><Link className="text-link" to="/business/setup">Activate a new business</Link></> : <p role="status">Loading business settings…</p>}
+  </section>
+  const configured = eligible.some(c => c.service_ids.some(id => data.services.some(s => s.id === id && s.active && s.accepting)))
+  return <section id="publication" className="staff-card">
+    <h2>Business settings</h2>
+    <ol className="setup-steps" aria-label="Publication checklist">
+      <li className="done">Business</li><li className={data.branches.some(b => b.active) ? 'done' : ''}><a href="#branch">Branch</a></li>
+      <li className={data.services.some(s => s.active && s.accepting) ? 'done' : ''}><a href="#service">Services</a></li>
+      <li className={configured ? 'done' : ''}><a href="#counter">Counters</a></li>
+      <li className={profile.published ? 'done' : ''}>Published</li>
+    </ol>
+    <details><summary>Edit business information</summary>
+      <form className="product-form" onSubmit={event => submit(event, form => mutate(async api => {
+        await api('/business-profile', 'PUT', readBusiness(form))
+        retry()
+      }))}>
+        <BusinessFields {...profile} /><button className="button outline" disabled={busy}>Save business information</button>
+      </form>
+    </details>
+    {profile.can_assign_self && counter && <form onSubmit={event => submit(event, () => mutate(api =>
+      api('/owner-assignment', 'PUT', { branch_id: counter.branch_id, counter_id: counter.id, enabled: !assigned })))}>
+      <label className="staff-field">Your counter<select value={counter.id} onChange={event => setCounterId(event.target.value)}>
+        {eligible.map(item => <option key={item.id} value={item.id}>{data.branches.find(b => b.id === item.branch_id)?.name} · {item.name}</option>)}
+      </select></label>
+      <button className="button outline" disabled={busy}>{assigned ? 'Remove my assignment' : 'Assign myself to this counter'}</button>
+    </form>}
+    <p>{profile.published ? 'Listed in business discovery.' : 'Draft. Visible only inside your organization.'}</p>
+    {profile.published && <Link className="text-link" to={'/businesses/' + organization}>View public listing</Link>}
+    {!configured && !profile.published ? <p>Add an active branch, an accepting service and an eligible counter before publishing.</p> :
+      <form key={String(profile.published) + String(profile.enrollment_open)} onSubmit={event => submit(event, form => mutate(async api => {
+        await api('/publication', 'PUT', { published: form.has('published'), enrollment_open: form.has('enrollment') })
+        retry()
+      }))}>
+        <fieldset disabled={busy} className="staff-form">
+          <label className="product-check"><input name="published" type="checkbox" defaultChecked={profile.published} /> List business publicly</label>
+          <label className="product-check"><input name="enrollment" type="checkbox" defaultChecked={profile.enrollment_open} /> Accept public queue enrollment</label>
+          <button className="button primary">Save publication settings</button>
+        </fieldset>
+      </form>}
+  </section>
 }

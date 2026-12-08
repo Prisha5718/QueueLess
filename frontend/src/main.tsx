@@ -1,106 +1,67 @@
-import { entryPath, hosted } from './deployment'
+import { hosted } from './deployment'
 import { AdminDashboard } from './AdminDashboard'
 import { OperatorDashboard } from './OperatorDashboard'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
-import { ArrowDown, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, Clock3, GraduationCap, HeartPulse, Landmark, ListOrdered, MapPin, Scissors, Search, Ticket, Wrench } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, ListOrdered, Ticket, UserRound } from 'lucide-react'
 import { api, ApiError, type Token } from './api'
 import { DigitalToken } from './DigitalToken'
 import { CustomerDashboard } from './CustomerDashboard'
-import { Account, AccountNavigation, AuthForm, AuthProvider, Unauthorized } from './Auth'
+import { Account, AccountNavigation, AuthForm, AuthProvider, ResetPassword, Unauthorized, useAuth } from './Auth'
 import { Simulator } from './Simulator'
+import { BusinessDetails, BusinessSearch, BusinessSetup } from './Business'
 import './styles.css'
-
-const categories = [
-  { name: 'Salons', icon: Scissors }, { name: 'College offices', icon: GraduationCap },
-  { name: 'Service centres', icon: Wrench }, { name: 'Clinics', icon: HeartPulse },
-  { name: 'Events', icon: CalendarDays }, { name: 'Banks', icon: Landmark },
-]
-
-const steps = [
-  { title: 'Find a business', text: 'Choose a location and the service you need.', icon: Search },
-  { title: 'Join its queue', text: 'Get a digital token and keep it on your phone.', icon: Ticket },
-  { title: 'Track your turn', text: 'Check your position and estimated wait.', icon: ListOrdered },
-  { title: 'Arrive when needed', text: 'Head over when it’s nearly your turn.', icon: MapPin },
-]
-
-const faqs = [
-  ['How do I join a queue?', 'Sign in and open a customer workspace for an organization that granted you access.'],
-  ['What is a digital token?', 'It’s your place in a queue, identified by a number you can view on your device.'],
-  ['How is my wait estimated?', 'QueueLess estimates waits using people ahead, eligible counters, and typical service duration.'],
-  ['What happens if I miss my turn?', 'An assigned operator can mark a called token as a no-show.'],
-  ['Can I cancel a token?', 'Yes. Open your digital token and select Cancel token while the queue allows it.'],
-  ['Can I register my business?', 'Business registration is planned for a later release.'],
-]
+import './product.css'
 
 function Wordmark() {
   return <Link to="/" className="brand" aria-label="QueueLess home"><span className="brand-icon"><ListOrdered size={19} /></span>Queue<span>Less</span></Link>
 }
 
 function Header() {
-  return <header className="site-header"><div className="shell nav">
+  const { session, profile } = useAuth()
+  const roles = profile?.memberships.flatMap(item => item.roles) ?? []
+  return <header className="site-header"><div className="shell nav product-nav">
     <Wordmark />
     <nav aria-label="Main navigation">
-      <Link to="/">Home</Link><Link to="/#how">How it works</Link>
-      <Link to="/#explore">Use cases</Link>{!hosted && <Link to="/simulator">Simulator</Link>}<Link to="/#business">For businesses</Link>
+      <Link to="/businesses">Find a business</Link>
+      {session && <Link to="/account/customer">My queues</Link>}
+      {session && roles.includes('operator') && <Link to="/account/operator">Operator</Link>}
+      {session && roles.includes('organization_admin') && <Link to="/account/admin">Manage</Link>}
     </nav>
-    <div className="nav-actions"><AccountNavigation /><Link to={entryPath} className="button primary small">Get started <ArrowRight size={15} /></Link></div>
+    <div className="nav-actions"><AccountNavigation />{!session && <Link to="/register" className="button primary small">Create account</Link>}</div>
   </div></header>
 }
 
-function Footer() {
-  return <footer><div className="shell footer">
-    <Wordmark /><p>Virtual queue management prototype</p>
-    <nav aria-label="Footer navigation"><Link to="/#faq">FAQ</Link><Link to="/privacy">Privacy</Link></nav>
-  </div></footer>
-}
-
-const sample: Token = { id: '', number: 'QLS-014', status: 'waiting', position: 3, estimated_wait_minutes: 8 }
-
 function TokenCard({ token, example = false }: { token: Token; example?: boolean }) {
-  return <DigitalToken token={token} organization="Studio North" service="Walk-in service"
+  return <DigitalToken token={token} organization={example ? 'Your queue' : 'Studio North'}
+    service={example ? 'Walk-in appointment' : 'Walk-in service'}
     label={example ? 'Example digital token' : 'Your digital token'} example={example} />
 }
 
 function Landing() {
-  return <main id="main">
-    <section className="hero">
-      <div className="shell hero-grid">
-        <div className="hero-copy">
-          <p className="eyebrow"><span /> Virtual queue management</p>
-          <h1>Stop waiting in line.<br /><em>Start living<br className="hero-break" /> your time.</em></h1>
-          <p className="intro">Join a virtual queue, check your place from your phone, and arrive when it’s nearly your turn.</p>
-          <div className="actions"><Link to={entryPath} className="button primary">{hosted ? "Open your account" : "Try the live demo"} <ArrowRight size={19} /></Link><Link to="/#business" className="button outline">For businesses</Link></div>
-        </div>
-        <div className="hero-visual">
-          <div className="preview-label"><Ticket size={15} /> Example token</div>
-          <TokenCard token={sample} example />
-          <p><Check size={16} /> Example data for a fictional business</p>
+  const { session } = useAuth()
+  return <main id="main" className="product-home">
+    <section className="shell product-hero">
+      <div>
+        <h1>Your time matters.<br /><em>Skip the wait.</em></h1>
+        <p className="intro">Join a queue before you arrive, track your turn in real time, and spend less time waiting.</p>
+        <div className="actions">
+          <Link to={session ? '/businesses' : '/login'} className="button primary">{session ? 'Find a business' : 'Login'} <ArrowRight size={18} /></Link>
+          <Link to={session ? '/account/customer' : '/register'} className="button outline">{session ? 'My queues' : 'Create account'}</Link>
         </div>
       </div>
+      <figure className="product-preview">
+        <TokenCard token={{ id: '', number: 'QLS-014', status: 'waiting', position: 3, estimated_wait_minutes: 8 }} example />
+        <figcaption>Illustrative token · example wait time</figcaption>
+      </figure>
     </section>
-    <section className="problem"><div className="shell problem-grid">
-      <div><p className="eyebrow">The problem</p><h2>A queue shouldn’t take over your day.</h2></div>
-      <p>In a physical line, it’s hard to tell how long you’ll wait or whether you have time to step away. A digital token gives you a place in line and an estimate you can check from anywhere.</p>
-      <Link to="/#how" className="round-link" aria-label="See how it works"><ArrowDown size={21} /></Link>
-    </div></section>
-    <section className="shell section" id="how">
-      <p className="eyebrow">How it works</p><h2>From joining to your turn.</h2>
-      <div className="step-grid">{steps.map(({ title, text, icon: Icon }) => <article key={title}><span className="tile-icon"><Icon size={21} /></span><h3>{title}</h3><p>{text}</p></article>)}</div>
+    <section className="shell entry-options" aria-label="Choose your workspace">
+      <Link to={session ? '/account/customer' : '/login'}><span className="tile-icon"><UserRound size={21} /></span>
+        <span><strong>I’m a customer</strong><small>Find businesses, join queues and track your turn.</small></span><ArrowRight size={18} /></Link>
+      <Link to="/operator/login"><span className="tile-icon"><Building2 size={21} /></span>
+        <span><strong>I’m a business operator</strong><small>Manage your business, customers and service queues.</small></span><ArrowRight size={18} /></Link>
     </section>
-    <section className="section categories" id="explore"><div className="shell">
-      <h2>Where virtual queues fit</h2><p className="section-copy">Potential uses for QueueLess across walk-in services.</p>
-      <div className="category-grid">{categories.map(({ name, icon: Icon }) => <div key={name}><Icon size={22} /><strong>{name}</strong></div>)}</div>
-    </div></section>
-    <section className="shell section benefit-grid" id="business">
-      <article><span className="tile-icon"><Clock3 size={22} /></span><h2>For customers</h2><p>Spend less time standing in line. Use a digital token to see your place, plan around the wait and check for updates as your turn approaches.</p><Link to={entryPath} className="text-link">{hosted ? "Open your account" : "Try the demo"} <ArrowRight size={17} /></Link></article>
-      <article><span className="tile-icon"><Building2 size={22} /></span><h2>For businesses</h2><p>Configure service queues, coordinate counters, and review historical demand and wait times.</p></article>
-    </section>
-    <section className="section faq" id="faq"><div className="shell faq-grid">
-      <div><p className="eyebrow">FAQ</p><h2>Common questions</h2></div>
-      <div>{faqs.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
-    </div></section>
   </main>
 }
 
@@ -176,7 +137,7 @@ function Demo() {
           })}>Join demo queue <ArrowRight size={18} /></button>}
         <button className="button outline" disabled={pending} onClick={() => void run(refresh)}>Refresh</button>
       </div>
-      <p className="demo-simulator-link"><Link to="/simulator" className="text-link">Explore the multi-service simulator <ArrowRight size={17} /></Link></p>
+      <p className="demo-simulator-link"><Link to="/dev/simulator" className="text-link">Explore the multi-service simulator <ArrowRight size={17} /></Link></p>
       {pending && <p role="status">Updating queue…</p>}
       {notice && <p role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
@@ -186,7 +147,7 @@ function Demo() {
 }
 
 function Info({ title, children }: { title: string; children: string }) {
-  return <main id="main" className="shell section info-page"><h1>{title}</h1><p>{children}</p><Link className="text-link" to={entryPath}>{hosted ? "Open your account" : "Open the live demo"} <ArrowRight size={17} /></Link></main>
+  return <main id="main" className="shell section info-page"><h1>{title}</h1><p>{children}</p><Link className="text-link" to="/businesses">Find a business <ArrowRight size={17} /></Link></main>
 }
 
 function App() {
@@ -197,10 +158,16 @@ function App() {
   }, [pathname, hash])
   return <><a className="skip-link" href="#main">Skip to content</a><Header /><Routes>
     <Route path="/" element={<Landing />} />
-    <Route path="/demo" element={hosted ? <Info title="Local demonstration">The interactive salon demo is available from a local QueueLess development checkout.</Info> : <Demo />} />
-    <Route path="/simulator" element={hosted ? <Info title="Local simulator">The interactive college simulator is available from a local QueueLess development checkout.</Info> : <Simulator />} />
+    <Route path="/dev/demo" element={hosted ? <Info title="Local demonstration">The interactive salon demo is available from a local QueueLess development checkout.</Info> : <Demo />} />
+    <Route path="/dev/simulator" element={hosted ? <Info title="Local simulator">The interactive college simulator is available from a local QueueLess development checkout.</Info> : <Simulator />} />
     <Route path="/login" element={<AuthForm key="login" />} />
     <Route path="/register" element={<AuthForm key="register" register />} />
+    <Route path="/operator/login" element={<AuthForm key="operator-login" operator />} />
+    <Route path="/operator/register" element={<AuthForm key="operator-register" operator register />} />
+    <Route path="/reset-password" element={<ResetPassword />} />
+    <Route path="/business/setup" element={<BusinessSetup />} />
+    <Route path="/businesses" element={<BusinessSearch />} />
+    <Route path="/businesses/:id" element={<BusinessDetails />} />
     <Route path="/account" element={<Account />} />
     <Route path="/account/customer" element={<CustomerDashboard />} />
     <Route path="/account/operator" element={<OperatorDashboard />} />
@@ -208,7 +175,7 @@ function App() {
     <Route path="/unauthorized" element={<Unauthorized />} />
     <Route path="/privacy" element={<Info title="Privacy">{hosted ? "Your browser stores your authentication session. Queue data is available to authorized members of your organization. Sign out on shared devices." : "The demo stores a random participant identifier and token ID in this tab. In-memory state resets on restart, while PostgreSQL retains demo history. Use fictional data."}</Info>} />
     <Route path="*" element={<Info title="Page not found">Return home using the navigation.</Info>} />
-  </Routes><Footer /></>
+  </Routes></>
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><AuthProvider><App /></AuthProvider></BrowserRouter></StrictMode>)
