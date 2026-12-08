@@ -1,6 +1,7 @@
 # Resume material
 
-**QueueLess | Multi-tenant virtual queue management**  
+**QueueLess | Multi-tenant virtual queue management**
+
 Python, FastAPI, PostgreSQL, Supabase Auth, React, TypeScript, Server-Sent Events, Pytest
 
 A full-stack portfolio project for digital tickets, operator dispatch, and historical queue analytics.
