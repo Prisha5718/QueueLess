@@ -103,3 +103,9 @@ Refresh the REST snapshot after `ready` or `changed`. A connection limit returns
 `GET /api/v1/organizations/{organization_id}/analytics` requires explicit administrator membership and uses a read-only snapshot. Optional filters are `days=1|7|30|90`, paired `start` and `end` ISO calendar dates, `timezone`, `branch`, `service` and `counter`. Unknown or foreign IDs return 404. The response includes cohort metrics, calendar arrivals, service, branch and counter aggregates, prediction monitoring, and local demonstration model metadata where enabled. See the [analytics definitions](analytics.md).
 
 The customer dashboard preserves the current estimate fields. `prediction_method` identifies prospective baseline or synthetic demonstration estimates. `initial_wait_minutes` and `initial_prediction_method` describe the immutable join observation when available.
+
+## Hosted health and response handling
+
+`GET /api/v1/live` checks process liveness without database access. `GET /api/v1/health` checks the configured database and current migration ledger in hosted mode. Hosted staging and production disable the OpenAPI and interactive documentation routes. Use the development OpenAPI view for parameter and payload schemas.
+
+Private requests use an Authorization Bearer header. For example, with an already configured local API and a fictional organization identifier, request `GET /api/v1/organizations/00000000-0000-4000-8000-000000000001/customer` using your own session in the browser. Typical failures include 401 for missing or rejected authentication, 403 for insufficient role or assignment, 404 for unavailable resources, 409 for conflicting queue actions, 422 for invalid input, 429 for SSE admission, and 503 for unavailable storage or authentication infrastructure. The generated `X-Request-ID` is safe to reference in operational troubleshooting.

@@ -1,3 +1,4 @@
+import { entryPath, hosted } from './deployment'
 import { AdminDashboard } from './AdminDashboard'
 import { OperatorDashboard } from './OperatorDashboard'
 import { StrictMode, useEffect, useState } from 'react'
@@ -25,11 +26,11 @@ const steps = [
 ]
 
 const faqs = [
-  ['How do I join a queue?', 'Open the demo and select Join demo queue. Business discovery is planned for a later release.'],
+  ['How do I join a queue?', 'Sign in and open a customer workspace for an organization that granted you access.'],
   ['What is a digital token?', 'It’s your place in a queue, identified by a number you can view on your device.'],
-  ['How is my wait estimated?', 'The demo groups the people ahead into batches based on the number of counters and multiplies the batch count by the service time.'],
-  ['What happens if I miss my turn?', 'The demo does not call tokens. In the planned product, each business will set its missed-turn policy.'],
-  ['Can I cancel a token?', 'Yes. Open the demo and select Cancel token to remove your waiting token.'],
+  ['How is my wait estimated?', 'QueueLess estimates waits using people ahead, eligible counters, and typical service duration.'],
+  ['What happens if I miss my turn?', 'An assigned operator can mark a called token as a no-show.'],
+  ['Can I cancel a token?', 'Yes. Open your digital token and select Cancel token while the queue allows it.'],
   ['Can I register my business?', 'Business registration is planned for a later release.'],
 ]
 
@@ -42,9 +43,9 @@ function Header() {
     <Wordmark />
     <nav aria-label="Main navigation">
       <Link to="/">Home</Link><Link to="/#how">How it works</Link>
-      <Link to="/#explore">Explore businesses</Link><Link to="/simulator">Simulator</Link><Link to="/#business">For businesses</Link>
+      <Link to="/#explore">Use cases</Link>{!hosted && <Link to="/simulator">Simulator</Link>}<Link to="/#business">For businesses</Link>
     </nav>
-    <div className="nav-actions"><AccountNavigation /><Link to="/demo" className="button primary small">Get started <ArrowRight size={15} /></Link></div>
+    <div className="nav-actions"><AccountNavigation /><Link to={entryPath} className="button primary small">Get started <ArrowRight size={15} /></Link></div>
   </div></header>
 }
 
@@ -70,7 +71,7 @@ function Landing() {
           <p className="eyebrow"><span /> Virtual queue management</p>
           <h1>Stop waiting in line.<br /><em>Start living<br className="hero-break" /> your time.</em></h1>
           <p className="intro">Join a virtual queue, check your place from your phone, and arrive when it’s nearly your turn.</p>
-          <div className="actions"><Link to="/demo" className="button primary">Try the live demo <ArrowRight size={19} /></Link><Link to="/#business" className="button outline">For businesses</Link></div>
+          <div className="actions"><Link to={entryPath} className="button primary">{hosted ? "Open your account" : "Try the live demo"} <ArrowRight size={19} /></Link><Link to="/#business" className="button outline">For businesses</Link></div>
         </div>
         <div className="hero-visual">
           <div className="preview-label"><Ticket size={15} /> Example token</div>
@@ -89,12 +90,12 @@ function Landing() {
       <div className="step-grid">{steps.map(({ title, text, icon: Icon }) => <article key={title}><span className="tile-icon"><Icon size={21} /></span><h3>{title}</h3><p>{text}</p></article>)}</div>
     </section>
     <section className="section categories" id="explore"><div className="shell">
-      <h2>Where virtual queues fit</h2><p className="section-copy">Potential uses for QueueLess. The live demo uses a fictional salon.</p>
+      <h2>Where virtual queues fit</h2><p className="section-copy">Potential uses for QueueLess across walk-in services.</p>
       <div className="category-grid">{categories.map(({ name, icon: Icon }) => <div key={name}><Icon size={22} /><strong>{name}</strong></div>)}</div>
     </div></section>
     <section className="shell section benefit-grid" id="business">
-      <article><span className="tile-icon"><Clock3 size={22} /></span><h2>For customers</h2><p>Spend less time standing in line. Use a digital token to see your place, plan around the wait and check for updates as your turn approaches.</p><Link to="/demo" className="text-link">Try the demo <ArrowRight size={17} /></Link></article>
-      <article><span className="tile-icon"><Building2 size={22} /></span><h2>For businesses</h2><p>QueueLess is designed to organize walk-ins, coordinate service counters and show where waits build up. Counter tools and service analytics are planned.</p></article>
+      <article><span className="tile-icon"><Clock3 size={22} /></span><h2>For customers</h2><p>Spend less time standing in line. Use a digital token to see your place, plan around the wait and check for updates as your turn approaches.</p><Link to={entryPath} className="text-link">{hosted ? "Open your account" : "Try the demo"} <ArrowRight size={17} /></Link></article>
+      <article><span className="tile-icon"><Building2 size={22} /></span><h2>For businesses</h2><p>Configure service queues, coordinate counters, and review historical demand and wait times.</p></article>
     </section>
     <section className="section faq" id="faq"><div className="shell faq-grid">
       <div><p className="eyebrow">FAQ</p><h2>Common questions</h2></div>
@@ -185,7 +186,7 @@ function Demo() {
 }
 
 function Info({ title, children }: { title: string; children: string }) {
-  return <main id="main" className="shell section info-page"><h1>{title}</h1><p>{children}</p><Link className="text-link" to="/demo">Open the live demo <ArrowRight size={17} /></Link></main>
+  return <main id="main" className="shell section info-page"><h1>{title}</h1><p>{children}</p><Link className="text-link" to={entryPath}>{hosted ? "Open your account" : "Open the live demo"} <ArrowRight size={17} /></Link></main>
 }
 
 function App() {
@@ -196,8 +197,8 @@ function App() {
   }, [pathname, hash])
   return <><a className="skip-link" href="#main">Skip to content</a><Header /><Routes>
     <Route path="/" element={<Landing />} />
-    <Route path="/demo" element={<Demo />} />
-    <Route path="/simulator" element={<Simulator />} />
+    <Route path="/demo" element={hosted ? <Info title="Local demonstration">The interactive salon demo is available from a local QueueLess development checkout.</Info> : <Demo />} />
+    <Route path="/simulator" element={hosted ? <Info title="Local simulator">The interactive college simulator is available from a local QueueLess development checkout.</Info> : <Simulator />} />
     <Route path="/login" element={<AuthForm key="login" />} />
     <Route path="/register" element={<AuthForm key="register" register />} />
     <Route path="/account" element={<Account />} />
@@ -205,8 +206,8 @@ function App() {
     <Route path="/account/operator" element={<OperatorDashboard />} />
     <Route path="/account/admin" element={<AdminDashboard />} />
     <Route path="/unauthorized" element={<Unauthorized />} />
-    <Route path="/privacy" element={<Info title="Demo privacy">The demo stores a random participant identifier and token ID in this tab. Queue storage depends on the backend mode. In-memory state resets on restart, while PostgreSQL retains demo history. Please use the demo without submitting personal information.</Info>} />
-    <Route path="*" element={<Info title="Page not found">Return home using the navigation or open the queue demo.</Info>} />
+    <Route path="/privacy" element={<Info title="Privacy">{hosted ? "Your browser stores your authentication session. Queue data is available to authorized members of your organization. Sign out on shared devices." : "The demo stores a random participant identifier and token ID in this tab. In-memory state resets on restart, while PostgreSQL retains demo history. Use fictional data."}</Info>} />
+    <Route path="*" element={<Info title="Page not found">Return home using the navigation.</Info>} />
   </Routes><Footer /></>
 }
 

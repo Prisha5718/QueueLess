@@ -15,3 +15,7 @@ playwright-report/
 test-results/
 screenshots/
 backend/model-artifacts/
+
+# Database snapshots and local release evidence
+*.dump
+*.backup

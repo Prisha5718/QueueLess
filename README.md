@@ -1,130 +1,61 @@
 # QueueLess
 
-Intelligent real-time virtual queue management platform that reduces physical waiting through digital tokens, live queue tracking and smart waiting-time estimation.
+QueueLess lets people take a digital place in a walk-in queue and follow their turn. Customers see position and estimated wait, operators serve assigned queues, and administrators configure services and inspect historical demand.
 
-People in physical queues often have to stay nearby without knowing when they will be served. QueueLess gives them a digital place in line. The original salon demo shows the customer workflow. The college simulator adds independent service queues, counter operations and monitoring.
+**Status:** locally verified portfolio preview. A hosted deployment and current hosted database migration require separate owner approval.
 
-## Current implementation
+![QueueLess landing page with a fictional digital token](docs/assets/landing-1440.webp)
 
-- React, TypeScript, Vite and Tailwind CSS render the landing page and interactive demo.
-- FastAPI validates requests and serves the Python queue engine with in-memory or opt-in PostgreSQL storage. The Vite development and preview servers proxy `/api` to the backend.
-- The demo can join, look up, refresh and cancel digital tokens. Refresh retrieves the current server state on demand.
-- The shared digital token card shows the service, lifecycle status and relevant instructions. Waiting tokens show position, customers ahead and an approximate wait.
-- The salon reads the total waiting count and customer token in one snapshot. The total includes all waiting tokens, including the current customer; position #1 and an estimated wait of zero are valid when an eligible counter is idle.
-- The college simulator serves four fictional services with four counters and supports calling, starting, completing, cancelling and marking a no-show. Monitoring displays live backend counts and activity on manual refresh and after actions.
-- [Core queue engine](docs/queue-engine.md), [Architecture](docs/architecture-overview.md), [API](docs/api.md), [learning notes](docs/learning-notes.md), [product spec](PROJECT_SPEC.md), [roadmap](ROADMAP.md) and [progress](PROGRESS.md).
+## How it works
 
-## Repository structure
+| Workspace | Workflow |
+| --- | --- |
+| Customer | Choose an authorized organization and service, join, track a digital token, receive updates, and review notification history. |
+| Operator | Work from assigned counters, call the next eligible ticket, start or complete service, and manage availability. |
+| Administrator | Configure branches and services, grant scoped memberships, assign counters, and compare demand, outcomes and observed waits. |
 
-```text
-QueueLess/
-├── backend/
-│   ├── app/         FastAPI routes, settings, schemas and salon adapter
-│   │   └── engine/  Domain models, catalog, storage and queue algorithms
-│   ├── tests/       Domain and HTTP tests
-│   └── .env.example
-├── frontend/
-│   ├── src/         Landing page, salon demo, college simulator and API clients
-│   ├── .env.example
-│   └── package-lock.json
-├── docs/            Architecture, API, learning and decisions
-├── AGENTS.md
-├── PROJECT_SPEC.md
-├── ROADMAP.md
-└── PROGRESS.md
-```
+FastAPI verifies Supabase Auth JWTs and checks current organization roles and counter assignments. PostgreSQL transactions serialize queue mutations within an organization and prevent duplicate active tokens and double dispatch. Server-Sent Events prompt the browser to reload authorized snapshots after committed changes. A reconnect recovers the current state from REST. [Architecture and ER diagrams](docs/architecture-diagrams.md)
 
 ## Run locally
 
-Use Python 3.11+ and a Vite 8 compatible Node release such as Node 24. Run the API and frontend in separate terminals from the repository root.
+Use Python 3.11 and Node 24. From the repository root:
 
-**Backend on Windows (PowerShell)**
-
-```powershell
+~~~sh
 cd backend
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8010
-```
-
-**Backend on Linux or macOS**
-
-```sh
-cd backend
-python3 -m venv .venv
+python -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m uvicorn app.main:app --reload --port 8010
-```
+.venv/bin/python -m uvicorn app.main:app --port 8010
+~~~
 
-**Frontend in the second terminal**
+In a second terminal:
 
-On Windows PowerShell, use `npm.cmd ci` and `npm.cmd run dev`.
-
-```sh
+~~~sh
 cd frontend
 npm ci
 npm run dev
-```
+~~~
 
-Open the landing page at `http://localhost:3000`, the live demo at `http://localhost:3000/demo`, the college simulator at `http://localhost:3000/simulator`, or Swagger UI at `http://localhost:8010/docs`. The health endpoint is at `http://localhost:8010/api/v1/health`.
+Open `http://localhost:3000`. With the default memory backend, `/demo` and `/simulator` run fictional interactive queues. Memory state resets with the backend. The Vite dev server proxies relative API requests to port 8010. For Windows ARM64, use the existing virtual environment's `python.exe` and `npm.cmd`. [Windows ARM64 setup and verification](docs/windows-postgres.md)
 
-Use a single backend worker in memory mode. Wait times are estimates and may change as counters or queues change. Defaults work for local development. For overrides, copy each app's `.env.example` to `.env` in that app's directory. `VITE_API_BASE_URL` is exposed to the browser and must contain only a public path or URL. Change `QLS_API_PROXY_TARGET` if the backend uses another address. Use localhost or HTTPS for the demo because the browser generates cryptographically random UUIDs.
+For private local workflows, configure Postgres and Auth with [the backend example](backend/.env.example) and [the frontend example](frontend/.env.example). Use an approved database and verified TLS for remote PostgreSQL. Run the migration CLI explicitly from `backend` with the project interpreter. Seed fictional demos only on a suitable local database.
 
-## Customer dashboard
+~~~sh
+python -m app.db check
+python -m app.db migrate
+python -m app.db seed
+~~~
 
-Sign in and open **Customer** from your account, or visit `/account/customer`. An organization customer membership is required. Choose an organization, branch and service, then join, refresh or cancel your token. The dashboard separates active tokens from the latest 25 previous tokens. Updates are manual, and the dashboard reloads queue and token state after a join or cancellation conflict. See the [customer verification procedure](docs/authentication.md#verify-the-customer-dashboard-on-windows-arm64).
+Hosted database changes follow the [migration and recovery runbook](docs/database-recovery.md). Keep all database credentials on the backend. Browser builds use only a public Supabase key and public URLs.
 
-## Accounts and organization access
+## Engineering evidence
 
-Supabase Auth supplies email/password identities. QueueLess uses private PostgreSQL memberships and counter assignments to authorize protected endpoints. Public demos continue working without credentials. See [authentication and organization access](docs/authentication.md) for setup, role permissions and the live verification gate.
+- **Verification:** 71 backend tests passed, including 26 disposable PostgreSQL tests. Chromium covered mobile, tablet, and desktop widths using simulated Auth. [Testing guide](docs/testing.md)
+- **Analytics:** reports group arrivals by a selected date range and timezone. Counter workload reflects observed sessions. [Metric definitions](docs/analytics.md)
+- **Prediction:** the operational ETA comes from the queue engine. A mixed-demand synthetic Ridge model failed the gate. A separate quiet-demand model is eligible for an explicitly configured local demonstration. [Evaluation report](docs/ml-evaluation.md)
+- **Release preparation:** staged configuration, dependency audit, two-process probe, migration recovery rehearsal and owner approval checkpoints. [Readiness matrix](docs/release-readiness.md)
 
-## PostgreSQL mode
+![Administrator analytics for a fictional queue](docs/assets/analytics-1440.webp)
 
-The default is credential-free memory mode. Set `QLS_STORAGE_MODE=postgres` and supply `QLS_DATABASE_URL` securely to enable persistence. Run the explicit migration and seed commands before using the demos in PostgreSQL mode. See [database architecture](docs/database.md) and [Windows and Supabase verification](docs/windows-postgres.md) for TLS, setup and isolated tests. The project owner verified native Windows ARM64 and live Supabase persistence. See [progress](PROGRESS.md) for the evidence.
+[More screenshots](docs/screenshots.md) · [API](docs/api.md) · [Deployment and rollback](docs/deployment.md) · [Security review](docs/security-review.md) · [Portfolio case study](docs/portfolio-case-study.md)
 
-## API endpoints
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/` | Application name and service links |
-| GET | `/docs` | Swagger UI |
-| GET | `/api/v1/health` | Application, environment and database configuration status |
-| GET | `/api/v1/demo/queue` | Demo queue and counter summary |
-| GET | `/api/v1/demo/queue/snapshot` | Queue summary and optional customer token from the same snapshot |
-| POST | `/api/v1/demo/queue/join` | Join using a random participant UUID and receive a token |
-| GET | `/api/v1/demo/tokens/{token_id}` | Refresh token state, queue position and estimated wait |
-| POST | `/api/v1/demo/tokens/{token_id}/cancel` | Cancel a waiting token |
-
-See the [API reference](docs/api.md) for simulator routes and payloads.
-
-## Run checks
-
-From `backend/` on Windows:
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest
-.\.venv\Scripts\python.exe -m compileall -q app tests
-.\.venv\Scripts\python.exe -m ruff check app tests
-```
-
-On Linux or macOS, replace the interpreter path with `.venv/bin/python`. From `frontend/`, run `npm run typecheck` and `npm run build`.
-
-## Current limitations
-
-In memory mode, queue data resets when the backend restarts. PostgreSQL mode retains records after restart and currently loads an organization-scoped snapshot per operation. Wait times are approximate. Full operator and administrator dashboards, real-time WebSocket updates and machine learning are future work. The demo accepts a random participant UUID and runs only in development or test mode. Use fictional data. See the roadmap for the order of implementation.
-
-## Next milestone
-
-Milestone 3 merged through PR #3. Milestone 4 has passed local closure checks and owner verification of live Auth and initial administrator provisioning. Live multi-user RBAC and private counter assignment remain pending. PR #4 has merged. Milestone 5 is implemented and awaiting owner review. See the [roadmap](ROADMAP.md).
-
-### Private operator and administration workspaces
-
-Use **Operator** or **Organization admin** from **My account**. Operators need an active counter assignment. Administrators can configure branches, services, and counters and manage scoped customer and operator memberships. Share a profile UUID directly with the intended administrator to request membership. Staff workspaces use manual refresh. See the [staff API](docs/api.md#operator-and-administrator-workspaces) and [owner verification procedure](docs/authentication.md#future-owner-verification-on-windows-arm64).
-
-### Live queue updates and notifications
-
-Private dashboards update automatically over authenticated SSE and retain manual refresh. Customers can open their notification inbox, persist read status, and opt into browser alerts. Apply migration 0003 only to an approved database before running this version with PostgreSQL. See the [real-time guide](docs/realtime.md).
-
-### Analytics and advisory predictions
-
-Administrators can open **Analytics** in a private organization to inspect historical demand, outcomes, wait times, workload, and recorded prediction accuracy. The ordinary engine remains the default estimator. Migration 0004 adds join observations and the analytics cohort index. See [metric definitions](docs/analytics.md), [training and local configuration](docs/ml-prediction.md), and the [offline evaluation](docs/ml-evaluation.md).
+The application uses React, TypeScript, Vite, Tailwind CSS, Lucide, FastAPI, Python, PostgreSQL, and Supabase Auth. Hosted SSE, multi-user hosted workflows, physical-device alerts and the latest Windows ARM64 execution remain pending. As organization history grows, snapshot reconstruction becomes more costly. QR is optional future work.

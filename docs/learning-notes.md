@@ -44,3 +44,7 @@ SSE lets the server say that an authorized view changed while REST still owns re
 ## Milestone 8 — Cohorts and prediction evaluation
 
 A report grouped by arrival date follows the same set of tokens through their eventual outcomes. Splitting records by prediction time preserves the conditions available when a deployment would have made a forecast. Labels that arrive after a split boundary cannot inform the earlier fit. Ridge regression is a small model suited to a handful of operational features. Comparing it to the existing queue estimator exposed weak performance under congestion. Synthetic data demonstrates the pipeline and fallback. It cannot measure how the model will behave for real customers.
+
+## Milestone 9 — What local verification proves
+
+The release probe showed two Python processes can share queue locks and committed revisions. Its p95 measurements grew with organization history, which helps prioritize smaller projections. Local verification covers application behavior. Hosted providers add HTTPS routing, buffering, limits, cold starts, credential management and database privileges. Those controls need a separate approved staging smoke test.

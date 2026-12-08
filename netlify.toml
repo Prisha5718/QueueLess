@@ -1,0 +1,12 @@
+[build]
+  base = "frontend"
+  command = "npm run build:hosted"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24.19.0"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

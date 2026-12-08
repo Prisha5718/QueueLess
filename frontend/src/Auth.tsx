@@ -1,3 +1,4 @@
+import { hosted } from './deployment'
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { createClient, type Session } from '@supabase/supabase-js'
 import { ArrowRight, LockKeyhole, Mail } from 'lucide-react'
@@ -142,7 +143,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
   if (session) return <Navigate to="/account" replace />
   const title = register ? 'Create your account' : 'Sign in to QueueLess'
   return <AuthPanel title={title}>
-    {!client ? <><p>Sign-in is unavailable in this environment.</p><Link className="text-link" to="/demo">Try the public demo</Link></> :
+    {!client ? <><p>Sign-in is unavailable in this environment.</p>{!hosted && <Link className="text-link" to="/demo">Try the public demo</Link>}</> :
       loading ? <p role="status">Restoring your session…</p> :
       inbox ? <><p className="auth-inbox" role="status"><Mail size={20} aria-hidden="true" />
         Check your email for a verification link. Open it in the same browser, then sign in.</p>

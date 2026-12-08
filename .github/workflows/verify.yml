@@ -1,0 +1,67 @@
+name: Verify QueueLess
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      QLS_TEST_DATABASE_URL: postgresql://qls_test@127.0.0.1:55432/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Start disposable native PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql
+          bin=$(pg_config --bindir)
+          "$bin/initdb" -D "$RUNNER_TEMP/queueless-db" -U qls_test -A trust
+          "$bin/pg_ctl" -D "$RUNNER_TEMP/queueless-db" -l "$RUNNER_TEMP/queueless-postgres.log" -o "-h 127.0.0.1 -k $RUNNER_TEMP -p 55432" -w start
+      - run: python -m ruff check app tests
+      - run: python -m compileall -q app tests
+      - run: python -m pytest -q
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: |
+          if test -s "$RUNNER_TEMP/queueless-db/postmaster.pid"; then
+            "$(pg_config --bindir)/pg_ctl" -D "$RUNNER_TEMP/queueless-db" -m fast stop
+          fi
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24.19.0"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Verify hosted build and security headers with fictional endpoints
+        env:
+          VITE_API_BASE_URL: https://queue-api.example.invalid/api/v1
+          VITE_SUPABASE_URL: https://queue-auth.example.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
+        run: |
+          npm run build:hosted
+          grep -q 'connect-src.*https://queue-api.example.invalid.*https://queue-auth.example.invalid' dist/_headers

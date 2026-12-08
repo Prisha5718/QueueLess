@@ -1,0 +1,13 @@
+# QueueLess portfolio case study
+
+Physical queues make customers guess whether they have time to step away. QueueLess lets a customer take a digital token, see their position and estimated wait, and get a visible update when an operator calls them. Operators coordinate eligible counters, and administrators configure access and use historical reports to understand demand.
+
+React and TypeScript power the role workspaces. FastAPI verifies Supabase JWTs and checks current PostgreSQL membership before loading tenant data. The queue engine handles FIFO and lifecycle rules. PostgreSQL locks serialize operations within an organization and database constraints prevent duplicate active tickets and double assignment. Counter actions carry the expected token so an operator cannot inadvertently serve a different customer after a race.
+
+A successful write commits state, notifications and a workspace revision together. SSE sends a small invalidation after authorization, then the client reads a current REST snapshot. Reconnecting clients follow the same route. Notification IDs deduplicate lifecycle alerts, and read state persists. The admin report uses a repeatable-read arrival cohort and measured counter workload. It avoids assuming counter operating hours that were never recorded.
+
+The initial wait prediction records only features available before the join and derives its eventual label from first call. Chronological training and a label cutoff avoid future leakage. Interaction Ridge with fallback scored 23.950 minutes MAE under mixed synthetic demand versus the baseline's 22.808 and was rejected. Under quiet synthetic demand the selected model scored 0.902 minutes versus 1.955 and met the demonstration-only gate. Real-world model promotion needs suitably governed observations and stronger out-of-sample evaluation.
+
+The release candidate passed 71 automated tests, including 26 disposable PostgreSQL integrations. Three Chromium widths exercised the real local API with signed fictional identities. The [process probe](performance.md) verified two-worker correctness and exposed the cost of reconstructing extensive history. The [deployment](deployment.md) remains proposed. Local media and the [demo script](demo-script.md) support a portfolio presentation while hosted approval is pending.
+
+The central engineering lesson was to resolve correctness at the transaction and authorization boundary, then make the UI resilient to stale state. Useful next steps are measuring real workload under explicit approval, query optimization based on those measurements, and verified hosted SSE.

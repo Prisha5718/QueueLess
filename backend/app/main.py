@@ -1,11 +1,13 @@
+import logging
 from typing import Literal
-from uuid import UUID
+from urllib.parse import urlsplit
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, SecretStr, UUID4
+from pydantic import BaseModel, ConfigDict, SecretStr, UUID4, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .auth.identity import SupabaseVerifier
@@ -17,9 +19,13 @@ from .queue import DemoQueue, QueueConflict, Status, Token
 from .simulator_routes import simulator_router
 
 
+HOSTED_ENVIRONMENTS = {"staging", "production"}
+logger = logging.getLogger("queueless")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="QLS_", env_file=".env", hide_input_in_errors=True)
-    environment: Literal["development", "test", "production"] = "development"
+    environment: Literal["development", "test", "staging", "production"] = "development"
     frontend_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     supabase_url: str = ""
     auth_mode: Literal["disabled", "jwks", "legacy"] = "disabled"
@@ -28,6 +34,32 @@ class Settings(BaseSettings):
     database_url: SecretStr = SecretStr("")
     database_root_cert: str = ""
     synthetic_model_organization: UUID | None = None
+
+
+    @model_validator(mode="after")
+    def validate_hosted(self):
+        if self.environment not in HOSTED_ENVIRONMENTS:
+            return self
+        if self.storage_mode != "postgres" or not self.database_url.get_secret_value():
+            raise ValueError("Hosted QueueLess requires PostgreSQL configuration.")
+        if self.auth_mode != "jwks" or not self.supabase_url:
+            raise ValueError("Hosted QueueLess requires configured JWKS authentication.")
+        if self.synthetic_model_organization is not None:
+            raise ValueError("Synthetic prediction is available only in development and test.")
+        if not self.frontend_origins or len(self.frontend_origins) > 8:
+            raise ValueError("Configure one to eight exact HTTPS frontend origins.")
+        for origin in self.frontend_origins:
+            try:
+                parsed = urlsplit(origin)
+                normalized = f"https://{parsed.netloc}"
+                valid = (parsed.scheme == "https" and parsed.hostname not in {None, "localhost", "127.0.0.1", "::1"}
+                         and parsed.username is None and parsed.password is None
+                         and origin == normalized and "*" not in origin and not any(c.isspace() for c in origin))
+            except ValueError:
+                valid = False
+            if not valid:
+                raise ValueError("Configure exact HTTPS frontend origins without paths, credentials or wildcards.")
+        return self
 
 
 class Health(BaseModel):
@@ -75,7 +107,10 @@ def create_app(settings: Settings | None = None, *, database_schema: str = "queu
         SupabaseVerifier(settings.supabase_url, settings.auth_mode, settings.auth_publishable_key.get_secret_value())
         if settings.auth_mode != "disabled" else None
     )
-    app = FastAPI(title="QueueLess", version="0.1.0")
+    hosted = settings.environment in HOSTED_ENVIRONMENTS
+    app = FastAPI(title="QueueLess", version="0.1.0", **(
+        {"docs_url": None, "redoc_url": None, "openapi_url": None} if hosted else {}
+    ))
     model_scope = settings.synthetic_model_organization
     predictions = PredictionService()
     if (model_scope and database and is_loopback_dsn(database.dsn)
@@ -84,24 +119,46 @@ def create_app(settings: Settings | None = None, *, database_schema: str = "queu
     app.include_router(protected_router(database, verifier, predictions))
 
     @app.middleware("http")
-    async def private_cache_control(request: Request, call_next):
-        response = await call_next(request)
+    async def response_policy(request: Request, call_next):
+        request_id = uuid4().hex
+        request.state.request_id = request_id
+        try:
+            response = await call_next(request)
+        except Exception:
+            # Avoid logging request URLs, identifiers, headers or exception arguments.
+            logger.error("request_failed request_id=%s", request_id)
+            response = JSONResponse({"detail": "Unexpected server error."}, status_code=500,
+                                    headers={"Cache-Control": "no-store"})
+        response.headers.update({
+            "X-Request-ID": request_id,
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "X-Frame-Options": "DENY",
+        })
         path = request.scope["path"].removesuffix("/")
         if path == "/api/v1/me" or path == "/api/v1/organizations" or path.startswith("/api/v1/organizations/"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
-    if settings.environment == "development":
+    if settings.frontend_origins:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=settings.frontend_origins,
             allow_methods=["GET", "POST", "PUT"],
             allow_headers=["Content-Type", "Authorization"],
+            expose_headers=["X-Request-ID"],
         )
 
     @app.get("/")
     def root() -> dict[str, str]:
-        return {"name": app.title, "health": "/api/v1/health", "docs": "/docs"}
+        routes = {"name": app.title, "health": "/api/v1/health"}
+        if not hosted:
+            routes["docs"] = "/docs"
+        return routes
+
+    @app.get("/api/v1/live")
+    def liveness() -> dict[str, str]:
+        return {"status": "ok"}
 
     @app.get("/api/v1/health", response_model_exclude_none=True)
     def health() -> Health:
@@ -119,7 +176,8 @@ def create_app(settings: Settings | None = None, *, database_schema: str = "queu
 
     @app.exception_handler(StorageUnavailable)
     async def storage_unavailable(request: Request, error: StorageUnavailable) -> JSONResponse:
-        body = {"detail": str(error)}
+        logger.warning("dependency_unavailable request_id=%s", request.state.request_id)
+        body = {"detail": "A required service is unavailable." if hosted else str(error)}
         if request.url.path == "/api/v1/health":
             body.update(name=app.title, status="unavailable", version=app.version,
                         environment=settings.environment, database="unavailable", storage="postgres")
