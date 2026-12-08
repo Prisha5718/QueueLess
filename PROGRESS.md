@@ -122,3 +122,19 @@ Migration `0003_realtime_notifications.sql` adds a committed organization revisi
 - Workspaces flag a stale snapshot even when SSE is connected and retain a mutation receipt if the follow-up read fails. Browser notifications detect new inbox IDs without depending on clock synchronization and continue to use cross-tab deduplication.
 - All 51 backend tests passed, including 22 disposable PostgreSQL tests. Ruff, compilation, TypeScript, Vite and Git whitespace checks passed. The existing Starlette TestClient deprecation and intermittent Pydantic alias warnings remain. Migration 0003 and earlier migration SQL are unchanged from their reviewed revisions.
 - Fresh Chromium runs at 390 px and 1440 px repeated the local multi-context workflow and both demos. Added checks for deduplication across two tabs sharing browser storage, a simulated fast device clock, a failed snapshot while SSE remains live, and manual fallback. Browser-alert delivery used a simulated Notifications API.
+
+## Milestone 8 analytics and intelligent wait prediction
+
+Milestone 7 merged in PR #7 at `bbd04a1`. Administrators can query historical arrival cohorts by date, timezone, branch, service and counter. Reports return demand, actual first-call wait, service duration, outcomes and workload aggregates from PostgreSQL. Migration 0004 adds the cohort index and immutable join snapshots. Earlier migration SQL is unchanged.
+
+The default estimator remains the queue engine. Mixed synthetic demand rejected the validation-selected interaction Ridge candidate (23.950 min MAE against 22.808 min baseline). In a separately defined quiet synthetic simulation it beat the baseline (0.902 min against 1.955 min MAE) and passed the isolated demonstration gate. Operational deployment remains baseline-only. The evaluation report documents chronological splitting, label cutoffs, prediction coverage and scenario limitations.
+
+- 57 backend tests passed, including 25 disposable PostgreSQL tests. Ruff, Python compilation, TypeScript, Vite and Git whitespace checks passed. The existing Starlette TestClient deprecation and intermittent Pydantic alias warnings remain.
+- Chromium passed at 390 px and 1440 px with simulated Auth and disposable PostgreSQL. It exercised private catalog setup, customer issuance, operator service, live updates, notifications, analytics filters, empty periods, demonstration opt-in, ordinary estimate fallback and both public demos.
+- A 10,000-token disposable benchmark measured a median 28.3 ms for the local 90-day aggregate, connection setup and response-model construction. Hosted Supabase was untouched. Hosted Milestones 5–8, live multi-user RBAC, private counter assignments, hosted SSE, multi-worker deployment and physical-device notifications remain deferred.
+
+### Milestone 8 closure review
+
+- The evaluation now shows paired ML-only versus baseline errors on covered rows, plus fallback-inclusive errors on all eligible rows. The closure replay preserved the split, candidate selection and quality thresholds. Mixed demand remains rejected. Quiet demand remains a local synthetic demonstration.
+- Fixed the local-only gate to examine effective libpq host settings, added an inference failure fallback, and reject service and counter combinations from different branches. New cases cover daylight-saving transitions, malformed and expired artifacts, and equivalent metric populations.
+- All 61 tests passed, including 26 disposable PostgreSQL integration tests. Migration checks, Ruff, Python compilation, TypeScript, Vite and Git whitespace checks passed. Both Chromium widths verified analytics, synthetic estimates, baseline behavior, the live workflow and the public demos. Hosted verification remains deferred.

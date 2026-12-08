@@ -50,6 +50,8 @@ function ServicePicker({ branches, tokens, busy, join }: {
             <div><dt><Clock3 size={15} aria-hidden="true" /> Est. wait if you join</dt>
               <dd>{service.estimated_wait_minutes === null ? 'Unavailable' : `~${service.estimated_wait_minutes} min`}</dd></div>
           </dl>
+          {service.estimated_wait_minutes !== null &&
+            <p>{service.prediction_method === 'synthetic_demo' ? 'ML-assisted estimate · synthetic demonstration' : 'Standard estimate'}</p>}
           <p>{!service.accepting ? 'This queue is not accepting new tokens.' :
             service.operating_counters === 0 ? 'No counters are operating. You can join, but the wait is unknown.' :
             `${service.available_counters} of ${service.operating_counters} operating counters available. Wait times are approximate.`}</p>
@@ -119,6 +121,9 @@ function OrganizationQueues({ organization, accessToken, subject }: {
             <DigitalToken token={token} organization={data.organization_name} service={token.service_name}
               location={[token.branch_name, token.branch_location].filter(Boolean).join(' · ')}
               counter={token.counter_name ?? undefined} label={`Token ${token.number}`} />
+            {token.initial_wait_minutes != null && <p className="customer-location">
+              At join: ~{token.initial_wait_minutes} min · {token.initial_prediction_method === 'synthetic_demo' ? 'synthetic ML demonstration' : 'standard estimate'}
+            </p>}
             {(token.status === 'waiting' || token.status === 'called') &&
               <button className="button outline" type="button" disabled={busy}
                 onClick={() => {

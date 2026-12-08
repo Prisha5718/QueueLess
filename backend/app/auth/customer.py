@@ -1,9 +1,12 @@
+from math import ceil
 from uuid import UUID
 
 from pydantic import BaseModel
 
 from ..engine.models import Organization, Status, Token
 from ..engine.service import TERMINAL, QueueEngine
+from ..prediction.features import capture
+from ..prediction.model import PredictionService
 from ..simulator_schemas import ServiceResponse, TokenResponse
 
 HISTORY_LIMIT = 25
@@ -11,6 +14,7 @@ HISTORY_LIMIT = 25
 
 class CustomerService(ServiceResponse):
     estimated_wait_minutes: int | None
+    prediction_method: str = "baseline"
 
 
 class CustomerBranch(BaseModel):
@@ -25,6 +29,8 @@ class CustomerToken(TokenResponse):
     branch_location: str
     service_name: str
     counter_name: str | None
+    initial_wait_minutes: int | None = None
+    initial_prediction_method: str | None = None
 
 
 class CustomerDashboard(BaseModel):
@@ -36,7 +42,10 @@ class CustomerDashboard(BaseModel):
     history_truncated: bool
 
 
-def customer_dashboard(engine: QueueEngine, organization: Organization, participant: UUID) -> CustomerDashboard:
+def customer_dashboard(
+    engine: QueueEngine, organization: Organization, participant: UUID,
+    predictions: PredictionService = PredictionService(), observations: dict | None = None,
+) -> CustomerDashboard:
     """Project the current organization while its repository transaction is locked."""
     store = engine.store
     active_branches = {
@@ -47,17 +56,26 @@ def customer_dashboard(engine: QueueEngine, organization: Organization, particip
         branch = active_branches.get(service.branch_id)
         if branch is not None:
             summary = ServiceResponse.from_summary(engine.service(service.id))
+            features = capture(engine, service.id)
+            estimated, _ = predictions.estimate(organization.id, features)
+            seconds = features.baseline_seconds if estimated is None else estimated
             branch.services.append(CustomerService(
-                **summary.model_dump(), estimated_wait_minutes=engine.queue_estimate(service.id),
+                **summary.model_dump(), estimated_wait_minutes=None if seconds is None else ceil(seconds / 60),
+                prediction_method="synthetic_demo" if estimated is not None else "baseline",
             ))
 
     def describe(token: Token) -> CustomerToken:
         branch = store.branches[token.branch_id]
         counter = store.counters.get(token.counter_id) if token.counter_id else None
+        observation = (observations or {}).get(token.id, {})
+        predicted = observation.get("predicted_seconds")
+        initial = predicted if predicted is not None else observation.get("baseline_seconds")
         return CustomerToken(
             **TokenResponse.from_view(engine.token(token.id)).model_dump(),
             branch_name=branch.name, branch_location=branch.location,
             service_name=store.services[token.service_id].name,
+            initial_wait_minutes=None if initial is None else ceil(initial / 60),
+            initial_prediction_method=None if initial is None else ("synthetic_demo" if predicted is not None else "baseline"),
             counter_name=counter.name if counter and token.status in {Status.CALLED, Status.IN_SERVICE} else None,
         )
 

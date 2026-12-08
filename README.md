@@ -124,3 +124,7 @@ Use **Operator** or **Organization admin** from **My account**. Operators need a
 ### Live queue updates and notifications
 
 Private dashboards update automatically over authenticated SSE and retain manual refresh. Customers can open their notification inbox, persist read status, and opt into browser alerts. Apply migration 0003 only to an approved database before running this version with PostgreSQL. See the [real-time guide](docs/realtime.md).
+
+### Analytics and advisory predictions
+
+Administrators can open **Analytics** in a private organization to inspect historical demand, outcomes, wait times, workload, and recorded prediction accuracy. The ordinary engine remains the default estimator. Migration 0004 adds join observations and the analytics cohort index. See [metric definitions](docs/analytics.md), [training and local configuration](docs/ml-prediction.md), and the [offline evaluation](docs/ml-evaluation.md).

@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Building2, BarChart3, UsersRound } from 'lucide-react'
+import { Analytics } from './Analytics'
 import { StaffDashboard, type StaffRequest } from './StaffDashboard'
 
 type Branch = { id: string; name: string; location: string; active: boolean }
@@ -206,7 +207,19 @@ function AdminSpace({ data, busy, mutate, profileId }: { data: Workspace; busy: 
 }
 
 export function AdminDashboard() {
-  return <StaffDashboard<Workspace> role="organization_admin">{(data, busy, mutate, profileId) =>
-    <AdminSpace data={data} busy={busy} mutate={mutate} profileId={profileId} />
+  return <StaffDashboard<Workspace> role="organization_admin">{(data, busy, mutate, profileId, scope) =>
+    <AdminViews {...scope} data={data} busy={busy} mutate={mutate} profileId={profileId} />
   }</StaffDashboard>
+}
+
+function AdminViews({ organization, token, ...props }: Parameters<typeof AdminSpace>[0] & {
+  organization: string; token: string
+}) {
+  const [showAnalytics, setShowAnalytics] = useState(false)
+  return <>
+    <button className="button outline analytics-switch" type="button" aria-expanded={showAnalytics}
+      onClick={() => setShowAnalytics(value => !value)}>{showAnalytics ? 'Hide analytics' : 'Open analytics'}</button>
+    {showAnalytics && <Analytics organization={organization} token={token} />}
+    <AdminSpace {...props} />
+  </>
 }

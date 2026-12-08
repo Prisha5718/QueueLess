@@ -11,7 +11,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from .auth.identity import SupabaseVerifier
 from .auth.routes import protected_router
 from .engine.models import MissingRecord
-from .persistence.database import Database, StorageUnavailable
+from .prediction.model import PredictionService, load_model
+from .persistence.database import Database, StorageUnavailable, is_loopback_dsn
 from .queue import DemoQueue, QueueConflict, Status, Token
 from .simulator_routes import simulator_router
 
@@ -26,6 +27,7 @@ class Settings(BaseSettings):
     storage_mode: Literal["memory", "postgres"] = "memory"
     database_url: SecretStr = SecretStr("")
     database_root_cert: str = ""
+    synthetic_model_organization: UUID | None = None
 
 
 class Health(BaseModel):
@@ -74,7 +76,12 @@ def create_app(settings: Settings | None = None, *, database_schema: str = "queu
         if settings.auth_mode != "disabled" else None
     )
     app = FastAPI(title="QueueLess", version="0.1.0")
-    app.include_router(protected_router(database, verifier))
+    model_scope = settings.synthetic_model_organization
+    predictions = PredictionService()
+    if (model_scope and database and is_loopback_dsn(database.dsn)
+            and settings.environment in {"development", "test"}):
+        predictions = PredictionService(load_model(), model_scope)
+    app.include_router(protected_router(database, verifier, predictions))
 
     @app.middleware("http")
     async def private_cache_control(request: Request, call_next):

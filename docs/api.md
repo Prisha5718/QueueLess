@@ -97,3 +97,9 @@ All paths below are relative to `/api/v1/organizations/{organization_id}`. Priva
 | PUT | `/notifications/read-all` | Mark the caller's organization inbox as read. |
 
 Refresh the REST snapshot after `ready` or `changed`. A connection limit returns HTTP 429. See the [live update and notification behavior](realtime.md).
+
+## Administrator analytics
+
+`GET /api/v1/organizations/{organization_id}/analytics` requires explicit administrator membership and uses a read-only snapshot. Optional filters are `days=1|7|30|90`, paired `start` and `end` ISO calendar dates, `timezone`, `branch`, `service` and `counter`. Unknown or foreign IDs return 404. The response includes cohort metrics, calendar arrivals, service, branch and counter aggregates, prediction monitoring, and local demonstration model metadata where enabled. See the [analytics definitions](analytics.md).
+
+The customer dashboard preserves the current estimate fields. `prediction_method` identifies prospective baseline or synthetic demonstration estimates. `initial_wait_minutes` and `initial_prediction_method` describe the immutable join observation when available.

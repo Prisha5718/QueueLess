@@ -16,6 +16,7 @@ from ..engine.models import MissingRecord, Organization
 from ..engine.service import QueueEngine
 from ..persistence.database import Database, StorageUnavailable
 from ..persistence.repository import load_store
+from ..prediction.model import PredictionService
 from .access import Role, assigned_counters, denied, organization_access
 from .customer import customer_dashboard
 from .identity import Identity, unauthenticated
@@ -74,7 +75,10 @@ def mark_read(database: Database | None, org: UUID, user: UUID, identifier: UUID
         )
 
 
-def observe(database: Database, org: UUID, user: UUID, role: Role, previous: tuple | None) -> tuple[tuple, str]:
+def observe(
+    database: Database, org: UUID, user: UUID, role: Role, previous: tuple | None,
+    predictions: PredictionService = PredictionService(),
+) -> tuple[tuple, str]:
     with database.transaction() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         row = conn.execute(
@@ -108,7 +112,7 @@ def observe(database: Database, org: UUID, user: UUID, role: Role, previous: tup
         elif role == Role.OPERATOR:
             snapshot = operator_workspace(engine, assigned_counters(conn, org, user))
         else:
-            snapshot = customer_dashboard(engine, organization, user)
+            snapshot = customer_dashboard(engine, organization, user, predictions)
         digest = hashlib.sha256(snapshot.model_dump_json().encode()).hexdigest()
         return stamp, digest
 
@@ -138,7 +142,8 @@ class WorkspaceStream(StreamingResponse):
 class StreamHub:
     """Bounded short reads of committed state. No persistent database session per stream."""
 
-    def __init__(self):
+    def __init__(self, predictions: PredictionService = PredictionService()):
+        self.predictions = predictions
         self.slots: dict[object, UUID] = {}
         self.reads = CapacityLimiter(4)
 
@@ -157,7 +162,7 @@ class StreamHub:
 
         try:
             stamp, digest = await to_thread.run_sync(
-                observe, database, org, identity.id, role, None, limiter=self.reads,
+                observe, database, org, identity.id, role, None, self.predictions, limiter=self.reads,
             )
             if identity.expires_at <= time():
                 raise unauthenticated()
@@ -176,7 +181,8 @@ class StreamHub:
                         return
                     try:
                         next_stamp, next_digest = await to_thread.run_sync(
-                            observe, database, org, identity.id, role, (*last_stamp, last_digest), limiter=self.reads,
+                            observe, database, org, identity.id, role, (*last_stamp, last_digest),
+                            self.predictions, limiter=self.reads,
                         )
                     except (HTTPException, MissingRecord):
                         yield "event: revoked\ndata: {}\n\n"

@@ -32,3 +32,7 @@ Administrator catalog edits, role changes, assignment changes and queue operatio
 ## Live updates
 
 Private workspaces pair REST snapshots with a small authenticated SSE stream. PostgreSQL revisions become visible only after the organization transaction commits. Read-only checks project authorized views and emit an invalidation only when that view changes. Customer lifecycle and approaching-turn records are committed with token changes. See [live updates and notifications](realtime.md).
+
+## Analytics and wait prediction
+
+The administrator report aggregates a consistent arrival cohort in PostgreSQL and leaves the queue writer lock free. The prediction layer uses the same prediction-time state for the prospective estimate and the committed join observation. Synthetic artifacts consist of validated numbers and metadata, and local opt-in is limited to an explicitly configured fictional organization. Read-only analytics uses manual refresh with the existing live workspace alongside it. See [analytics](analytics.md) and [prediction](ml-prediction.md).

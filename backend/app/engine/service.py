@@ -67,6 +67,10 @@ class QueueEngine:
         samples = self.store.recent_durations[service_id]
         return sum(samples) / len(samples) if len(samples) >= 3 else self.store.services[service_id].minutes * 60
 
+    def typical_service_seconds(self, service_id: UUID) -> float:
+        with self.store.lock:
+            return self._duration(service_id)
+
     def _remaining(self, counter: Counter, now: datetime) -> float:
         if counter.token_id is None:
             return 0

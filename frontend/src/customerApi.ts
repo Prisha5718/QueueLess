@@ -6,6 +6,7 @@ export type CustomerService = {
   id: string
   name: string
   description: string
+  prediction_method?: string
   accepting: boolean
   waiting: number
   available_counters: number
@@ -29,6 +30,8 @@ export type CustomerToken = {
   branch_name: string
   branch_location: string
   counter_name: string | null
+  initial_wait_minutes?: number | null
+  initial_prediction_method?: string | null
   position: number | null
   estimated_wait_minutes: number | null
   created_at: string
