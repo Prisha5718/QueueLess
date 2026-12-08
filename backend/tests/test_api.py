@@ -55,9 +55,13 @@ def test_demo_rejects_invalid_input(client):
 
 
 def test_demo_routes_are_absent_in_production():
-    with TestClient(create_app(Settings(environment="production"))) as client:
+    with TestClient(create_app(Settings(
+        environment="production", storage_mode="postgres", database_url="postgresql://app@db.example.invalid/db",
+        auth_mode="jwks", supabase_url="https://auth.example.invalid",
+        frontend_origins=["https://queue.example.invalid"],
+    ))) as client:
         assert client.get("/api/v1/demo/queue").status_code == 404
-        assert not any("/demo/" in path for path in client.get("/openapi.json").json()["paths"])
+        assert client.get("/openapi.json").status_code == 404
 
 
 def test_development_cors(client):

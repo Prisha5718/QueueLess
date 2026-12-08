@@ -136,9 +136,10 @@ export function useLive(organization: string, token: string, role: Role, refresh
 }
 
 export function LiveStatus({ state, synced, stale }: { state: Connection; synced: number | null; stale: boolean }) {
-  return <p className="live-status" role="status">
-    <strong>{state}</strong>
+  return <p className="live-status">
+    <span role="status"><strong>{state}</strong>
+      {(state !== 'Live' || stale) && <> · Updates may be delayed. Manual refresh is available.</>}
+    </span>
     {synced !== null && <> · Synced <time dateTime={new Date(synced).toISOString()}>{new Date(synced).toLocaleTimeString()}</time></>}
-    {(state !== 'Live' || stale) && <> · Updates may be delayed. Manual refresh is available.</>}
   </p>
 }

@@ -56,7 +56,11 @@ def test_invalid_requests_and_production_restriction(client):
     assert client.post(f"{PREFIX}/services/{service['id']}/join", json={
         "participant_id": str(uuid4()), "name": "unnecessary",
     }).status_code == 422
-    with TestClient(create_app(Settings(environment="production"))) as production:
+    with TestClient(create_app(Settings(
+        environment="production", storage_mode="postgres", database_url="postgresql://app@db.example.invalid/db",
+        auth_mode="jwks", supabase_url="https://auth.example.invalid",
+        frontend_origins=["https://queue.example.invalid"],
+    ))) as production:
         assert production.get(f"{PREFIX}/dashboard").status_code == 404
         assert production.post(f"{PREFIX}/services/{service['id']}/join", json={}).status_code == 404
-        assert not any("/simulator/" in path for path in production.get("/openapi.json").json()["paths"])
+        assert production.get("/openapi.json").status_code == 404
