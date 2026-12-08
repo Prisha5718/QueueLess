@@ -36,3 +36,5 @@ Private workspaces pair REST snapshots with a small authenticated SSE stream. Po
 ## Analytics and wait prediction
 
 The administrator report aggregates a consistent arrival cohort in PostgreSQL and leaves the queue writer lock free. The prediction layer uses the same prediction-time state for the prospective estimate and the committed join observation. Synthetic artifacts consist of validated numbers and metadata, and local opt-in is limited to an explicitly configured fictional organization. Read-only analytics uses manual refresh with the existing live workspace alongside it. See [analytics](analytics.md) and [prediction](ml-prediction.md).
+
+For the full system, database ER, lifecycle, Auth, SSE and proposed deployment diagrams, see [Architecture diagrams](architecture-diagrams.md). The [release probe](performance.md) verifies two local processes sharing PostgreSQL.

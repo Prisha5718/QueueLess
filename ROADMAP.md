@@ -1,6 +1,6 @@
 # QueueLess development roadmap
 
-Milestones 0 through 8 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
+Milestones 0 through 9 are the current approved scope. Each later milestone requires approval before work begins. For status and test results, see PROGRESS.md.
 
 | Milestone and objective | Prerequisites | Scope and deliverables | Technologies | Acceptance and verification | Non-goals |
 | --- | --- | --- | --- | --- | --- |
@@ -16,3 +16,5 @@ Milestones 0 through 8 are the current approved scope. Each later milestone requ
 | 9 · Final Testing, Deployment and Portfolio Preparation | 8 and approval | Readiness review, approved deployment and portfolio evidence | Pytest, Chromium, deployment tooling | Verify staging, security and the approved release workflow | Optional QR features |
 
 QR generation, scanning and entry are optional future enhancements outside the required roadmap.
+
+The Milestone 9 deliverable is a locally verified portfolio preview and deployment proposal. Hosted work and first release publication require the checkpoints in the [readiness matrix](docs/release-readiness.md).

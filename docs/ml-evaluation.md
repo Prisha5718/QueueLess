@@ -38,3 +38,5 @@ All values below are MAE / RMSE in minutes. “Covered” means inference return
 | Quiet, Ridge + interactions | 708 / 708 (100%) | 0.902 / 1.512 | 1.955 / 2.364 | 0.902 / 1.512 | 1.955 / 2.364 |
 
 The gate and its per-slice check compare the fallback-inclusive policy to the baseline on the same eligible rows in each slice. The additional paired slice results are diagnostic and leave the decision unchanged. Mixed demand still fails, even when the comparison is limited to covered rows. Quiet demand remains eligible for a local synthetic demonstration only.
+
+Milestone 9 retained the evaluated candidates, data and thresholds. The hosted settings validator rejects a synthetic-model configuration. Observed real-data evaluation remains pending.
