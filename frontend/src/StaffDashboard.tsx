@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { type ReactNode } from 'react'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { request } from './api'
 import { LiveStatus } from './live'
 import { useWorkspace } from './useWorkspace'
@@ -9,18 +9,17 @@ import './staff.css'
 export type StaffRole = 'operator' | 'organization_admin'
 export type StaffRequest = <T>(path: string, method?: string, body?: object) => Promise<T>
 
-export function StaffDashboard<T>({ role, children }: {
+export function StaffDashboard<T>({ role, title, children }: {
   role: StaffRole
+  title: string
   children: (data: T, busy: boolean, mutate: (action: (api: StaffRequest) => Promise<unknown>) => void,
     profileId: string, scope: { organization: string; token: string }) => ReactNode
 }) {
   const { session, loading, profile, error, retry } = useAuth()
-  if (!loading && !session) return <Navigate to="/login" replace />
+  if (!loading && !session) return <Navigate to="/business/login" replace />
   const organizations = profile?.memberships.filter(org => org.roles.includes(role)) ?? []
-  const title = role === 'operator' ? 'Operator dashboard' : 'Organization administration'
   return <main className="shell staff-page" id="main">
-    <Link className="text-link" to="/account">← Back to account</Link>
-    <h1>{title}</h1>
+    <header className="workspace-heading"><h1>{title}</h1></header>
     {loading && <p role="status">Verifying your access…</p>}
     {error && <div role="alert">{error} <button className="button outline" onClick={retry}>Retry</button></div>}
     {profile && !organizations.length && <p>This area requires an explicit {role === 'operator' ? 'operator' : 'administrator'} membership.</p>}
@@ -37,14 +36,15 @@ type Render<T> = (data: T, busy: boolean, mutate: (action: (api: StaffRequest) =
 function StaffOrganizations<T>({ organizations, token, endpoint, children }: {
   organizations: { id: string; name: string }[]; token: string; endpoint: string; children: Render<T>
 }) {
-  const [selected, select] = useState('')
+  const [params, setParams] = useSearchParams()
+  const selected = params.get('organization')
   const organization = organizations.find(org => org.id === selected) ?? organizations[0]
   return <>
-    <label className="staff-field staff-org">Organization
-      <select value={organization.id} onChange={event => select(event.target.value)}>
+    {organizations.length > 1 ? <label className="staff-field staff-org">Business
+      <select value={organization.id} onChange={event => setParams({ organization: event.target.value }, { replace: true })}>
         {organizations.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
       </select>
-    </label>
+    </label> : <p className="selected-workspace">{organization.name}</p>}
     <StaffWorkspace<T> key={organization.id} organization={organization.id} token={token} endpoint={endpoint}>
       {children}
     </StaffWorkspace>

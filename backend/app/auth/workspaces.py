@@ -1,4 +1,5 @@
 from collections import Counter
+from datetime import datetime
 from itertools import islice
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -39,9 +40,13 @@ class CounterInput(CatalogInput):
     service_ids: list[UUID] = Field(max_length=100)
 
 
+class WaitingToken(AssignedToken):
+    created_at: datetime
+
+
 class OperatorQueue(ServiceResponse):
     can_call: bool
-    upcoming: list[AssignedToken]
+    upcoming: list[WaitingToken]
 
 
 class OperatorCounter(CounterResponse):
@@ -117,7 +122,7 @@ def operator_workspace(engine: QueueEngine, assigned: list[UUID]) -> OperatorWor
             if not service.active:
                 continue
             waiting_ids = store.waiting[service_id]
-            upcoming = [AssignedToken.model_validate(store.tokens[item])
+            upcoming = [WaitingToken.model_validate(store.tokens[item])
                         for item in islice(waiting_ids, UPCOMING_LIMIT)]
             queues.append(OperatorQueue(
                 **ServiceResponse.from_summary(engine.service(service_id)).model_dump(),

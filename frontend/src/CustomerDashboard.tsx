@@ -1,11 +1,11 @@
-import { ArrowLeft, ArrowRight, Building2, Clock3, History, RefreshCw, Ticket, UsersRound } from 'lucide-react'
+import { ArrowRight, Search, Building2, Clock3, History, RefreshCw, Ticket, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from './api'
 import { LiveStatus } from './live'
 import { Notifications, type Inbox } from './Notifications'
 import { useWorkspace } from './useWorkspace'
-import { useAuth } from './Auth'
+import { displayName, useAuth } from './Auth'
 import { customerApi, type CustomerBranch, type CustomerSnapshot, type CustomerToken } from './customerApi'
 import { DigitalToken, TokenBadge } from './DigitalToken'
 import './customer.css'
@@ -82,8 +82,10 @@ function PreviousTokens({ data }: { data: CustomerSnapshot }) {
   </section>
 }
 
-function OrganizationQueues({ organization, accessToken, subject }: {
-  organization: Organization; accessToken: string; subject: string
+type CustomerView = 'home' | 'queues' | 'history' | 'notifications'
+
+function OrganizationQueues({ organization, accessToken, subject, view }: {
+  organization: Organization; accessToken: string; subject: string; view: CustomerView
 }) {
   const api = (signal: AbortSignal) => customerApi(organization.id, accessToken, signal)
   const workspace = useWorkspace(organization.id, accessToken, 'customer', async signal => {
@@ -107,11 +109,11 @@ function OrganizationQueues({ organization, accessToken, subject }: {
       <p role="status">{busy ? 'Updating your queues and tokens…' : notice}</p>
     </div>
     <LiveStatus state={connection} synced={synced} stale={stale} />
-    {data && <Notifications inbox={workspace.data?.inbox ?? null} subject={subject} busy={busy}
+    {data && <Notifications expanded={view === 'notifications'} inbox={workspace.data?.inbox ?? null} subject={subject} busy={busy}
       calledTokens={data.active_tokens.filter(item => item.status === 'called').map(item => item.id)}
       error={!workspace.data?.inbox} mark={id => { void run(signal => api(signal).mark(id)) }} />}
     {error && <p role="alert" className="customer-error">{error} {data && 'Showing the last loaded snapshot.'}</p>}
-    {data && <div className="customer-grid" aria-busy={busy}>
+    {data && (view === 'home' || view === 'queues') && <div className="customer-grid" aria-busy={busy}>
       <ServicePicker branches={data.branches} tokens={data.active_tokens} busy={busy}
         join={id => { void run(async signal => `Token ${(await api(signal).join(id)).number} issued.`) }} />
       <section className="customer-panel customer-active" aria-labelledby="active-heading">
@@ -135,46 +137,53 @@ function OrganizationQueues({ organization, accessToken, subject }: {
         </div> : <div className="customer-empty"><Ticket size={25} aria-hidden="true" />
           <p>You have no active tokens here. Join a service queue to get your digital token.</p></div>}
       </section>
-      <PreviousTokens data={data} />
     </div>}
+    {data && view === 'history' && <PreviousTokens data={data} />}
   </div>
 }
 
-function CustomerSpaces({ organizations, accessToken, subject }: { organizations: Organization[]; accessToken: string; subject: string }) {
+function CustomerSpaces({ organizations, accessToken, subject, view }: { organizations: Organization[]; accessToken: string; subject: string; view: CustomerView }) {
   const [params] = useSearchParams()
   const [selected, setSelected] = useState(params.get('organization') ?? '')
   const organization = organizations.find(item => item.id === selected) ?? organizations[0]
   return <>
-    <label className="customer-select customer-org">Organization
+    {organizations.length > 1 ? <label className="customer-select customer-org">Business
       <select value={organization.id} onChange={event => setSelected(event.target.value)}>
         {organizations.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
-    </label>
-    <OrganizationQueues key={organization.id} organization={organization} accessToken={accessToken} subject={subject} />
+    </label> : <p className="selected-workspace">{organization.name}</p>}
+    <OrganizationQueues key={organization.id} organization={organization} accessToken={accessToken} subject={subject} view={view} />
   </>
 }
 
-export function CustomerDashboard() {
+const viewTitles = { queues: 'My queues', history: 'Queue history', notifications: 'Notifications' }
+
+export function CustomerDashboard({ view = 'home' }: { view?: CustomerView }) {
   const { session, profile, loading, error, retry } = useAuth()
-  if (!loading && !session) return <Navigate to="/login" replace />
+  if (!loading && !session) return <Navigate to="/customer/login" replace />
   const organizations = profile?.memberships.filter(item => item.roles.includes('customer')) ?? []
+  const name = displayName(session).split(/\s+/)[0]
   return <main id="main" className="shell customer-page">
-    <Link to="/account" className="text-link"><ArrowLeft size={17} aria-hidden="true" /> Back to account</Link>
-    <header className="customer-hero">
-      <p className="eyebrow"><span /> Customer dashboard</p>
-      <h1>Welcome back.</h1>
-      {session?.user.email && <p className="customer-identity">{session.user.email}</p>}
-      <p>Find a service, join its queue, and track your turn.</p>
-      <div className="actions"><Link className="button primary" to="/businesses">Find a business</Link>{organizations.length > 0 && <a className="button outline" href="#history-heading">Token history</a>}</div>
+    <header className={'workspace-heading ' + (view === 'home' ? 'customer-home-heading' : '')}>
+      <h1>{view === 'home' ? (name ? `Welcome, ${name}.` : 'Welcome to QueueLess.') : viewTitles[view]}</h1>
+      {view === 'home' && <>
+        <p>Find a business and get in line before you arrive.</p>
+        <form method="get" action="/customer/discover" className="customer-search">
+          <label className="sr-only" htmlFor="customer-search">Search for a business, service or location</label>
+          <input type="search" id="customer-search" name="q" placeholder="Search for a business, service or location" maxLength={100} />
+          <button className="button primary"><Search size={18} /> Search</button>
+        </form>
+      </>}
     </header>
-    {loading && <p role="status">Loading your customer access…</p>}
+    {loading && <p role="status">Loading your account…</p>}
     {error && <div className="customer-panel"><p role="alert" className="customer-error">{error}</p>
       <button className="button outline" onClick={retry}>Retry</button></div>}
     {!loading && profile && !organizations.length && <section className="customer-panel customer-no-access">
-      <h2>No queues yet</h2>
-      <p>Find a business with online enrollment to get your first digital token.</p>
+      <h2>{view === 'history' ? 'No previous tokens' : view === 'notifications' ? 'No queue notifications' : 'No queues yet'}</h2>
+      <p>Your queue activity will appear here after you join a service.</p>
+      {view !== 'home' && <Link className="text-link" to="/customer/discover">Find a business <ArrowRight size={16} /></Link>}
     </section>}
     {profile && session && organizations.length > 0 &&
-      <CustomerSpaces key={profile.id} organizations={organizations} accessToken={session.access_token} subject={profile.id} />}
+      <CustomerSpaces key={profile.id} organizations={organizations} accessToken={session.access_token} subject={profile.id} view={view} />}
   </main>
 }

@@ -153,7 +153,7 @@ export function Analytics({ organization, token }: { organization: string; token
   }
 
   return <section className="analytics" aria-labelledby="analytics-title">
-    <h2 id="analytics-title">Analytics</h2>
+    <h2 id="analytics-title">Queue performance</h2>
     <form className="analytics-filters" onSubmit={submit}>
       <label className="staff-field">Date range<select value={filters.days} onChange={event =>
         setFilters({ ...filters, days: event.target.value, start: '', end: '' })}>

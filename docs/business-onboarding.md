@@ -25,3 +25,5 @@ Public join verifies the active listing inside the same organization transaction
 ## Hosted setup dependency
 
 The activation API additionally requires the backend's Supabase publishable or legacy anon key in `QLS_AUTH_PUBLISHABLE_KEY` for verified-email lookup. A hosted redirect allowlist must permit the approved frontend's customer login, operator login and reset-password callbacks, including their required query strings. There was no hosted rollout or hosted verification of these flows. Hosted migration `0005_business_activation.sql` needs separate approval. [Database recovery procedure](database-recovery.md)
+
+Business registration asks for the activation code and the individual's personal credentials. With local sign-in, an authenticated check runs before setup. If email confirmation is required by Supabase, the setup form asks for the code again after confirmation. The code is kept only in memory between authenticated screens, never in session or local storage. The existing customer and operator email callback paths remain available. Catalog and publication settings now open on separate business pages.

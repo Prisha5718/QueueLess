@@ -114,6 +114,7 @@ Private requests use an Authorization Bearer header. For example, with an alread
 
 - `GET /api/v1/businesses` lists published active organizations. Optional filters are `q`, `location`, `category`, `open_only` and `offset`. A response contains up to 20 rows and a `more` flag.
 - `GET /api/v1/businesses/{id}` returns the public catalog, with active branches and services, their public descriptions and aggregate waiting counts.
+- `POST /api/v1/businesses/activation/check` verifies authenticated, email-bound code eligibility without consuming the code. It shares the redemption rate limit.
 - `POST /api/v1/businesses/activation` redeems an activation code against a verified identity and creates a draft business.
 - `POST /api/v1/businesses/{id}/services/{service_id}/enroll` joins a published service using an authenticated identity. The membership and token commit together.
 - Under `/api/v1/organizations/{id}`, `GET/PUT /publication` and `PUT /business-profile` require current organization administrator membership. `PUT /owner-assignment` additionally requires the activation owner and an operator membership.

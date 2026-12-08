@@ -29,6 +29,11 @@ def test_publication_enrollment_and_revocation(database, identity_server, monkey
         owner_headers = headers(owner)
         activate = f"{ROOT}/businesses/activation"
         assert client.post(activate, json=activation(code)).status_code == 401
+        assert client.post(activate + "/check", json={"code": code}).status_code == 401
+        assert client.post(activate + "/check", headers=owner_headers, json={"code": code}).status_code == 204
+        assert client.get(f"{ROOT}/me", headers=owner_headers).json()["memberships"] == []
+        with database.transaction() as conn:
+            assert conn.execute("SELECT redeemed_at FROM business_activation_codes").fetchone()["redeemed_at"] is None
         assert client.post(activate, json=activation("x" * 80), headers=owner_headers).status_code == 400
         response = client.post(activate, json=activation(code), headers=owner_headers)
         assert response.status_code == 201
@@ -50,7 +55,9 @@ def test_publication_enrollment_and_revocation(database, identity_server, monkey
         assert client.get(f"{ROOT}/businesses?q=LAKESIDE").json()["businesses"][0]["id"] == org
         response = client.get(public)
         assert response.headers["cache-control"] == "no-store"
-        assert response.json()["services"][0]["waiting"] == 0
+        first_service = response.json()["services"][0]
+        assert (first_service["waiting"], first_service["available_counters"], first_service["operating_counters"]) == (0, 1, 1)
+        assert first_service["estimated_wait_minutes"] == 0
         assert client.post(f"{public}/services/{uuid4()}/enroll", headers=customer_headers).status_code == 404
         assert client.get(f"{ROOT}/me", headers=customer_headers).json()["memberships"] == []
         enroll = f"{public}/services/{service}/enroll"
@@ -74,6 +81,9 @@ def test_publication_enrollment_and_revocation(database, identity_server, monkey
         assert client.put(f"{scope}/publication", headers=owner_headers,
                           json={"published": False, "enrollment_open": False}).status_code == 204
         assert client.get(public).status_code == 404
+        private_token = client.get(f"{scope}/tokens/{token.json()['id']}", headers=customer_headers)
+        assert private_token.status_code == 200
+        assert private_token.json()["status"] == "waiting"
         assert client.post(f"{scope}/services/{service}/join", headers=customer_headers).status_code == 409
         assert client.put(f"{scope}/publication", headers=owner_headers, json=settings).status_code == 204
         assert client.put(f"{scope}/members/{customer}", headers=owner_headers,
@@ -115,7 +125,7 @@ def test_migration_upgrades_and_preserves_existing_catalog(database, monkeypatch
         patch.setattr(migrations, "MIGRATIONS", tmp_path)
         assert migrations.migrate(database) == 4
         migrations.seed(database)
-    assert migrations.migrate(database) == 1
+    assert migrations.migrate(database) == 2
     assert migrations.migrate(database) == 0
     with database.transaction() as conn:
         assert conn.execute("SELECT count(*) AS n FROM organizations WHERE is_demo").fetchone()["n"] == 2
@@ -135,7 +145,7 @@ def test_discovery_is_bounded_and_searches_matching_active_branches(database, id
             conn.execute("INSERT INTO business_profiles VALUES (%s,'Salon','',true,%s)", (org, index < 2))
     with TestClient(app) as client:
         url = f"{ROOT}/businesses"
-        params = {"q": "Haircut", "location": "pune", "category": "Salon"}
+        params = {"q": " Haircut ", "location": "pune ", "category": "Salon"}
         first = client.get(url, params=params).json()
         second = client.get(url, params=params | {"offset": 20}).json()
         assert len(first["businesses"]) == 20 and first["more"]

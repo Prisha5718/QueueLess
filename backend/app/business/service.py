@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from ..auth.access import Role, change_membership, denied, initialize_profile
 from ..engine.models import MissingRecord, Organization, QueueConflict
+from ..engine.service import QueueEngine
+from ..persistence.repository import load_store
 from ..persistence.database import Database
 
 Category = Literal["Salon", "Clinic", "Bank", "Education", "Public service", "Other"]
@@ -24,8 +26,16 @@ class BusinessInput(BaseModel):
     description: Description = ""
 
 
+ActivationCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=40, max_length=150)]
+
+
 class ActivationInput(BusinessInput):
-    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=40, max_length=150)]
+    code: ActivationCode
+
+
+class ActivationCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: ActivationCode
 
 
 class Publication(BaseModel):
@@ -48,7 +58,7 @@ def issue(database: Database, hours: int, email: str | None) -> str:
     return f"{identifier}.{secret}"
 
 
-def redeem(database: Database, user: UUID, email: str, data: ActivationInput) -> UUID:
+def limit_attempts(database: Database, user: UUID) -> None:
     with database.transaction() as conn:
         initialize_profile(conn, user)
         attempts = conn.execute(
@@ -63,28 +73,42 @@ def redeem(database: Database, user: UUID, email: str, data: ActivationInput) ->
     if attempts > 5:
         raise HTTPException(429, "Too many activation attempts. Try again in a minute.")
 
+def checked_code(conn: Connection, code: str, user: UUID, email: str, *, lock: bool = False) -> dict:
     invalid = HTTPException(400, "This activation code could not be used.")
     try:
-        raw_id, secret = data.code.split(".", 1)
+        raw_id, secret = code.split(".", 1)
         identifier = UUID(raw_id)
     except ValueError:
         raise invalid from None
     digest = hashlib.sha256(secret.encode()).digest()
+    row = conn.execute(
+        """SELECT *, expires_at > clock_timestamp() AS current FROM business_activation_codes
+           WHERE id = %s""" + (" FOR UPDATE" if lock else ""), (identifier,),
+    ).fetchone()
+    if not hmac.compare_digest(bytes(row["digest"]) if row else bytes(32), digest) or row is None:
+        raise invalid
+    if row["revoked_at"] or (row["intended_email"] and row["intended_email"] != email.casefold()):
+        raise invalid
+    if row["redeemed_at"]:
+        if row["redeemed_by"] != user:
+            raise invalid
+    elif not row["current"]:
+        raise invalid
+    return row
+
+
+def check_activation(database: Database, user: UUID, email: str, code: str) -> None:
+    limit_attempts(database, user)
     with database.transaction() as conn:
-        row = conn.execute(
-            """SELECT *, expires_at > clock_timestamp() AS current FROM business_activation_codes
-               WHERE id = %s FOR UPDATE""", (identifier,),
-        ).fetchone()
-        if not hmac.compare_digest(bytes(row["digest"]) if row else bytes(32), digest) or row is None:
-            raise invalid
-        if row["revoked_at"] or (row["intended_email"] and row["intended_email"] != email.casefold()):
-            raise invalid
+        checked_code(conn, code, user, email)
+
+
+def redeem(database: Database, user: UUID, email: str, data: ActivationInput) -> UUID:
+    limit_attempts(database, user)
+    with database.transaction() as conn:
+        row = checked_code(conn, data.code, user, email, lock=True)
         if row["redeemed_at"]:
-            if row["redeemed_by"] == user:
-                return row["organization_id"]
-            raise invalid
-        if not row["current"]:
-            raise invalid
+            return row["organization_id"]
         organization = uuid4()
         conn.execute(
             "INSERT INTO organizations (id,name,description,active) VALUES (%s,%s,%s,true)",
@@ -96,7 +120,7 @@ def redeem(database: Database, user: UUID, email: str, data: ActivationInput) ->
             change_membership(conn, organization, user, role, True)
         conn.execute(
             """UPDATE business_activation_codes SET redeemed_at=clock_timestamp(), redeemed_by=%s, organization_id=%s
-               WHERE id=%s""", (user, organization, identifier),
+               WHERE id=%s""", (user, organization, row["id"]),
         )
         return organization
 
@@ -141,6 +165,7 @@ def lock_enrollment(conn: Connection, organization: UUID, user: UUID) -> Organiz
 
 def discover(conn: Connection, q: str = "", location: str = "", category: str = "",
              offset: int = 0, identifier: UUID | None = None, open_only: bool = False) -> dict:
+    q, location, category = q.strip(), location.strip(), category.strip()
     projection = """SELECT o.id,o.name,p.category,p.description,p.enrollment_open
                     FROM business_profiles p JOIN organizations o ON o.id=p.organization_id
                     WHERE p.published AND o.active AND NOT o.is_demo"""
@@ -154,6 +179,10 @@ def discover(conn: Connection, q: str = "", location: str = "", category: str = 
         ))
         business["services"] = list(conn.execute(
             """SELECT s.id,s.branch_id,s.name,s.description,s.accepting,
+                      (SELECT count(*) FROM counter_services cs JOIN counters c ON c.id=cs.counter_id
+                       WHERE cs.service_id=s.id AND c.status='available') AS available_counters,
+                      (SELECT count(*) FROM counter_services cs JOIN counters c ON c.id=cs.counter_id
+                       WHERE cs.service_id=s.id AND c.status NOT IN ('closed','paused')) AS operating_counters,
                       (SELECT count(*) FROM tokens t WHERE t.organization_id=b.organization_id
                        AND t.service_id=s.id AND t.status='waiting') AS waiting
                FROM services s JOIN branches b ON b.id=s.branch_id
@@ -163,6 +192,17 @@ def discover(conn: Connection, q: str = "", location: str = "", category: str = 
         business["truncated"] = len(business["branches"]) > 100 or len(business["services"]) > 300
         business["branches"] = business["branches"][:100]
         business["services"] = business["services"][:300]
+        # Avoid reconstructing an unbounded tenant history on an anonymous endpoint.
+        bounded = not conn.execute(
+            "SELECT 1 FROM tokens WHERE organization_id=%s OFFSET 5000 LIMIT 1", (identifier,),
+        ).fetchone()
+        engine = None
+        if bounded and business["services"]:
+            organization = Organization(identifier, business["name"], business["description"], True)
+            instant = conn.execute("SELECT clock_timestamp() AS now").fetchone()["now"]
+            engine = QueueEngine(load_store(conn, organization), clock=lambda: instant)
+        for service in business["services"]:
+            service["estimated_wait_minutes"] = engine.queue_estimate(service["id"]) if engine else None
         return business
     rows = list(conn.execute(
         projection + """ AND (%(category)s='' OR p.category=%(category)s)

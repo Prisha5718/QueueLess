@@ -2,7 +2,7 @@
 
 QueueLess lets people take a digital place in a walk-in queue and follow their turn. Customers see position and estimated wait, operators serve assigned queues, and administrators configure services and inspect historical demand.
 
-**Status:** Milestone 10 product experience in draft review. A hosted deployment and current hosted database migration require separate owner approval.
+**Status:** Milestone 10 product correction in draft review. A hosted deployment and current hosted database migration require separate owner approval.
 
 ![QueueLess landing page with a fictional digital token](docs/assets/product/1440-01-landing.webp)
 
@@ -37,7 +37,7 @@ npm ci
 npm run dev
 ~~~
 
-Open `http://localhost:3000`. The memory backend supports developer-only fictional queues at `/dev/demo` and `/dev/simulator`. Memory state resets with the backend. The Vite dev server proxies relative API requests to port 8010. For Windows ARM64, use the existing virtual environment's `python.exe` and `npm.cmd`. [Windows ARM64 setup and verification](docs/windows-postgres.md)
+Open `http://localhost:3000`. The developer server retains fictional queues at direct routes `/dev/demo` and `/dev/simulator`. Memory state resets with the backend. The Vite dev server proxies relative API requests to port 8010. For Windows ARM64, use the existing virtual environment's `python.exe` and `npm.cmd`. [Windows ARM64 setup and verification](docs/windows-postgres.md)
 
 For private local workflows, configure Postgres and Auth with [the backend example](backend/.env.example) and [the frontend example](frontend/.env.example). Use an approved database and verified TLS for remote PostgreSQL. Run the migration CLI explicitly from `backend` with the project interpreter. Seed fictional demos only on a suitable local database.
 
@@ -51,13 +51,13 @@ Hosted database changes follow the [migration and recovery runbook](docs/databas
 
 ## Engineering evidence
 
-- **Verification:** 83 backend tests passed, including 30 disposable PostgreSQL tests. Chromium verified the product workflow at 390 px and 1440 px using signed local accounts. [Testing guide](docs/testing.md)
+- **Verification:** 83 backend tests passed, including 30 disposable PostgreSQL tests. Chromium verified the corrected product at 390 px, 768 px and 1440 px using signed local accounts. [Testing guide](docs/testing.md)
 - **Analytics:** reports group arrivals by a selected date range and timezone. Counter workload reflects observed sessions. [Metric definitions](docs/analytics.md)
 - **Prediction:** the operational ETA comes from the queue engine. A mixed-demand synthetic Ridge model failed the gate. A separate quiet-demand model is eligible for an explicitly configured local demonstration. [Evaluation report](docs/ml-evaluation.md)
 - **Release preparation:** staged configuration, dependency audit, two-process probe, migration recovery rehearsal and owner approval checkpoints. [Readiness matrix](docs/release-readiness.md)
 
-![Administrator analytics for a fictional queue](docs/assets/product/1440-10-business-analytics.webp)
+![Administrator analytics for a fictional queue](docs/assets/product/1440-14-business-analytics.webp)
 
-[Product screenshots](docs/product-screenshots.md) · [Business onboarding](docs/business-onboarding.md) · [API](docs/api.md) · [Deployment and rollback](docs/deployment.md) · [Security review](docs/security-review.md) · [Portfolio case study](docs/portfolio-case-study.md)
+[Product screenshots](docs/product-screenshots.md) · [Business onboarding](docs/business-onboarding.md) · [Queue feature preservation](docs/product-feature-matrix.md) · [API](docs/api.md) · [Deployment and rollback](docs/deployment.md) · [Security review](docs/security-review.md) · [Portfolio case study](docs/portfolio-case-study.md)
 
 The application uses React, TypeScript, Vite, Tailwind CSS, Lucide, FastAPI, Python, PostgreSQL, and Supabase Auth. Hosted SSE, multi-user hosted workflows, physical-device alerts and the latest Windows ARM64 execution remain pending. As organization history grows, snapshot reconstruction becomes more costly. QR is optional future work.

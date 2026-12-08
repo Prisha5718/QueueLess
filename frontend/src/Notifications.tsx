@@ -34,8 +34,8 @@ function deliver(item: NotificationItem, subject: string, signal: AbortSignal) {
   else send()
 }
 
-export function Notifications({ inbox, subject, busy, mark, error, calledTokens }: {
-  inbox: Inbox | null; subject: string; busy: boolean; mark: (id?: string) => void; error: boolean; calledTokens: string[]
+export function Notifications({ inbox, subject, busy, mark, error, calledTokens, expanded = false }: {
+  inbox: Inbox | null; subject: string; busy: boolean; mark: (id?: string) => void; error: boolean; calledTokens: string[]; expanded?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [permission, setPermission] = useState(browserPermission)
@@ -77,12 +77,12 @@ export function Notifications({ inbox, subject, busy, mark, error, calledTokens 
   }
 
   return <aside className="customer-panel notification-panel" aria-label="Queue notifications">
-    <button type="button" className="button outline" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
+    {!expanded && <button type="button" className="button outline" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
       <Bell size={18} aria-hidden="true" /> Notifications {inbox?.unread ? `(${inbox.unread} unread)` : ''}
-    </button>
+    </button>}
     {latest && <p role="status" className="notification-called"><strong>{latest.number} was called.</strong>
       {latest.counter_name && <> Please proceed to {latest.counter_name}.</>}</p>}
-    <div id={panel} hidden={!open}>
+    <div id={panel} hidden={!expanded && !open}>
       {error && <p role="alert">Notifications could not be loaded. Try refreshing.</p>}
       {!error && !inbox && <p role="status">Loading notifications…</p>}
       {inbox && <>

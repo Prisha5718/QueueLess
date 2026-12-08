@@ -9,7 +9,10 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, UUID4
 
-from ..business.service import ActivationInput, BusinessInput, Publication, discover, lock_enrollment, publish, redeem
+from ..business.service import (
+    ActivationCheck, ActivationInput, BusinessInput, Publication, check_activation, discover, lock_enrollment, publish,
+    redeem,
+)
 from ..engine.models import CounterAction, MissingRecord, Organization, QueueConflict, ServiceAction
 from ..persistence.database import Database, StorageUnavailable
 from ..persistence.repository import postgres_engine
@@ -125,15 +128,23 @@ def protected_router(
             conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             return discover(conn, identifier=organization_id)
 
+    def verified_email(user: Identity, credentials: HTTPAuthorizationCredentials | None) -> str:
+        if isinstance(verifier, SupabaseVerifier) and credentials:
+            return verifier.verified_email(credentials.credentials, user.id)
+        if not user.email:
+            raise unauthenticated()
+        return user.email
+
+    @router.post("/businesses/activation/check", status_code=204)
+    def validate_activation(data: ActivationCheck, user: User,
+                            credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> Response:
+        check_activation(product_database(), user.id, verified_email(user, credentials), data.code)
+        return Response(status_code=204)
+
     @router.post("/businesses/activation", status_code=201)
     def activate(data: ActivationInput, user: User,
                  credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> UUID:
-        email = user.email
-        if isinstance(verifier, SupabaseVerifier) and credentials:
-            email = verifier.verified_email(credentials.credentials, user.id)
-        if not email:
-            raise unauthenticated()
-        return redeem(product_database(), user.id, email, data)
+        return redeem(product_database(), user.id, verified_email(user, credentials), data)
 
     @router.post("/businesses/{organization_id}/services/{service_id}/enroll", status_code=201)
     def enroll(organization_id: UUID, service_id: UUID, user: User) -> TokenResponse:

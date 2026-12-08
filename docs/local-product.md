@@ -29,19 +29,19 @@ PowerShell applies your existing execution policy. If it blocks script files and
 
 ## Create a business and join its queue
 
-1. Choose **I’m a business operator**, then create an account with a fictional email and a unique local password. The loopback development provider completes local registration immediately.
-2. In a second PowerShell window from the checkout root, issue an activation code for the email you entered.
+1. Open **Business portal**, then **Create an account**. Choose a fictional work email and a unique local password.
+2. Before submitting registration, issue an activation code for the email in a second PowerShell window at the checkout root.
 
    ~~~powershell
    .\scripts\start-local.ps1 -Action issue -Email 'owner@example.test'
    ~~~
 
-3. Enter the code under **Set up your business**. The code is shown once by the CLI. Add a branch and its location, a service and its token prefix, and a counter that supports the service. Use **Assign myself to this counter** if you want to operate it using the owner account. Select **List business publicly** and **Accept public queue enrollment**, then save.
-4. In a separate browser profile or private window, create a customer account with your own fictional email and password. Find the business, open its detail page, and join the service. In the business account, select **Operator** and call, start and complete the ticket. In the customer browser verify the token and history. In **Manage**, open analytics and verify one arrival and one completed token.
+3. Enter the code in the registration form. The CLI shows it once. Complete **Set up your business**. Open **Services & counters** and create your branch, service and counter. Return to **Settings** to assign the owner to the counter, list the business and enable public queue enrollment.
+4. In a separate browser profile or private window, create a customer account with your own fictional email and password. Find the business, open its detail page, and join the service. In the business account, select **Live queues** and call, start and complete the ticket. In the customer browser verify the token and history. Open **Analytics** and verify one arrival and one completed token.
 5. Stop the foreground frontend with Ctrl+C. The launcher stops its API process on exit. Stop the dedicated PostgreSQL service when you finish.
 
    ~~~powershell
    .\scripts\start-local.ps1 -Action stop
    ~~~
 
-The local identity provider signs short-lived tokens and persists password hashes in the dedicated database. Restarting the launcher rotates its signing key, so sign in again after restart. Production and staging reject a configured local-auth key. Email verification and password recovery use Supabase in hosted configurations. The Windows procedure has been prepared for the stated toolchain and still needs a native PowerShell 5.1 run on the owner’s laptop.
+The local identity provider signs short-lived tokens and persists password hashes in the dedicated database. Restarting the launcher rotates its signing key, so sign in again after restart. Production and staging reject a configured local-auth key. Email verification and password recovery use Supabase in hosted configurations. The owner previously verified the launcher on native Windows ARM64. The correction preserves the launcher and adds migration 0006, which was applied to an existing local database in Linux and still needs a run of the corrected build on Windows.

@@ -49,3 +49,5 @@ Keep the `queueless` schema out of Supabase Data API exposed schemas. Migration 
 See [Windows verification](windows-postgres.md) for setup, the live test gate, and cleanup.
 
 Migration `0005_business_activation.sql` adds draft and published business profiles, hashed activation records, activation throttling, public-enrollment provenance and local account hashes. It reuses the existing organizations, catalogs and membership tables. Existing organizations have no discovery listing by default. See [business onboarding](business-onboarding.md).
+
+Migration `0006_local_account_name.sql` adds an optional display name to local development accounts with an empty default for existing accounts. It does not change hosted identity data or queue records. The existing Windows launcher applies it to the isolated development database on startup.

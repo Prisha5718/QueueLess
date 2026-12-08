@@ -21,6 +21,10 @@ class Credentials(BaseModel):
     password: str = Field(min_length=10, max_length=128)
 
 
+class Registration(Credentials):
+    full_name: str = Field(default="", max_length=100)
+
+
 def password_hash(password: str, salt: bytes) -> bytes:
     return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
 
@@ -39,18 +43,18 @@ class LocalIdentity:
         except (jwt.PyJWTError, ValueError, TypeError):
             raise unauthenticated() from None
 
-    def session(self, identifier: UUID, email: str) -> dict:
+    def session(self, identifier: UUID, email: str, full_name: str = "") -> dict:
         expires = int(time()) + 3600
         return {"access_token": jwt.encode({
             "sub": str(identifier), "email": email, "aud": "authenticated", "iss": ISSUER, "exp": expires,
-        }, self.key, algorithm="HS256"), "user": {"email": email}}
+        }, self.key, algorithm="HS256"), "user": {"email": email, "user_metadata": {"full_name": full_name}}}
 
 
 def local_router(database: Database, identity: LocalIdentity) -> APIRouter:
     router = APIRouter(prefix="/api/v1/local")
 
     @router.post("/register", status_code=201)
-    def register(data: Credentials) -> dict:
+    def register(data: Registration) -> dict:
         email = data.email.casefold()
         identifier, salt = uuid4(), secrets.token_bytes(16)
         digest = password_hash(data.password, salt)
@@ -58,12 +62,13 @@ def local_router(database: Database, identity: LocalIdentity) -> APIRouter:
         with database.transaction() as conn:
             initialize_profile(conn, identifier)
             result = conn.execute(
-                "INSERT INTO local_accounts VALUES (%s,%s,%s,%s) ON CONFLICT (email) DO NOTHING RETURNING id",
-                (identifier, email, salt, digest),
+                """INSERT INTO local_accounts (id,email,salt,password_hash,full_name)
+                   VALUES (%s,%s,%s,%s,%s) ON CONFLICT (email) DO NOTHING RETURNING id""",
+                (identifier, email, salt, digest, data.full_name.strip()),
             ).fetchone()
             if not result:
                 raise HTTPException(409, "Could not create this account.")
-        return identity.session(identifier, email)
+        return identity.session(identifier, email, data.full_name.strip())
 
     @router.post("/login")
     def login(data: Credentials) -> dict:
@@ -72,6 +77,6 @@ def local_router(database: Database, identity: LocalIdentity) -> APIRouter:
         digest = password_hash(data.password, bytes(row["salt"]) if row else bytes(16))
         if not hmac.compare_digest(digest, bytes(row["password_hash"]) if row else bytes(64)) or not row:
             raise unauthenticated()
-        return identity.session(row["id"], row["email"])
+        return identity.session(row["id"], row["email"], row["full_name"])
 
     return router

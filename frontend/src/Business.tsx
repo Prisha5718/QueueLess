@@ -3,13 +3,14 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { ArrowRight, Building2, MapPin, Search, Ticket } from 'lucide-react'
 import { request } from './api'
 import { useAuth } from './Auth'
+import { activationFor, clearActivation } from './activation'
 
 export const categories = ['Salon', 'Clinic', 'Bank', 'Education', 'Public service', 'Other']
 
 type Business = { id: string; name: string; category: string; description: string; enrollment_open: boolean; branch?: { name: string; location: string } }
 type Detail = Business & {
   branches: { id: string; name: string; location: string }[]
-  services: { id: string; branch_id: string; name: string; description: string; waiting: number; accepting: boolean }[]
+  services: { id: string; branch_id: string; name: string; description: string; waiting: number; accepting: boolean; operating_counters: number; available_counters: number; estimated_wait_minutes: number | null }[]
   truncated: boolean
 }
 type Listing = { businesses: Business[]; more: boolean }
@@ -73,7 +74,7 @@ export function BusinessSearch() {
         {business.branch && <p className="product-location"><MapPin size={16} />{business.branch.name}
           {business.branch.location && ' · ' + business.branch.location}</p>}
         <p>{business.enrollment_open ? 'Online enrollment open' : 'Online enrollment closed'}</p>
-        <Link className="text-link" to={'/businesses/' + business.id}>View business <ArrowRight size={16} /></Link>
+        <Link className="text-link" to={'/customer/businesses/' + business.id}>View business <ArrowRight size={16} /></Link>
       </article>)}</div>
       <div className="actions">{offset > 0 && <button className="button outline" onClick={() => page(Math.max(0, offset - 20))}>Previous page</button>}
         {data.more && <button className="button outline" onClick={() => page(offset + 20)}>Next page</button>}</div>
@@ -91,7 +92,7 @@ function Details({ id }: { id: string }) {
   const { session } = useAuth()
   const [branchId, select] = useState('')
   return <main id="main" className="shell product-page">
-    <Link className="text-link" to="/businesses">Back to search</Link>
+    <Link className="text-link" to="/customer/discover">Back to search</Link>
     {error && <div className="product-card"><p role="alert">{error}</p><button className="button outline" onClick={retry}>Retry</button></div>}
     {!data && !error && <p role="status">Loading business…</p>}
     {data && <>
@@ -109,10 +110,15 @@ function Details({ id }: { id: string }) {
         {data.services.filter(service => service.branch_id === branch.id).length === 0 && <p>No active services.</p>}
         {data.services.filter(service => service.branch_id === branch.id).map(service => <div className="business-service" key={service.id}>
           <h3>{service.name}</h3><p>{service.description}</p>
-          <p>{service.accepting ? `${service.waiting} waiting` : 'Queue closed'}</p>
+          <p>{service.accepting ? 'Accepting tokens' : 'Queue closed'}</p>
+          <dl className="service-metrics">
+            <div><dt>Waiting</dt><dd>{service.waiting}</dd></div>
+            <div><dt>Counters available</dt><dd>{service.available_counters} of {service.operating_counters}</dd></div>
+            <div><dt>Estimated wait</dt><dd>{service.estimated_wait_minutes === null ? 'Unavailable' : `~${service.estimated_wait_minutes} min`}</dd></div>
+          </dl>
           {data.enrollment_open && service.accepting && (session
             ? <Join key={session.access_token} token={session.access_token} id={id} service={service.id} />
-            : <Link className="button primary" to={'/login?next=' + encodeURIComponent('/businesses/' + id)}>Sign in to join</Link>)}
+            : <Link className="button primary" to={'/customer/login?next=' + encodeURIComponent('/customer/businesses/' + id)}>Sign in to join</Link>)}
         </div>)}
       </section>)}</div>
     </>}
@@ -126,7 +132,7 @@ function Join({ id, service, token }: { id: string; service: string; token: stri
   const [error, setError] = useState('')
   const [finished, setFinished] = useState(false)
   useEffect(() => {
-    if (finished) navigate('/account/customer?organization=' + id)
+    if (finished) navigate('/customer/queues?organization=' + id)
   }, [finished, id, navigate])
 
   async function join() {
@@ -152,7 +158,7 @@ function Join({ id, service, token }: { id: string; service: string; token: stri
 export function BusinessSetup() {
   const { session, loading } = useAuth()
   if (!session) return loading ? <main id="main" className="shell product-page"><p role="status">Restoring session…</p></main>
-    : <Navigate to="/operator/login?setup=1" replace />
+    : <Navigate to="/business/login?setup=1" replace />
   return <SetupForm key={session.access_token} token={session.access_token} />
 }
 
@@ -176,6 +182,7 @@ function SetupForm({ token }: { token: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [created, setCreated] = useState(false)
+  const [code, setCode] = useState(() => activationFor(token))
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -185,8 +192,10 @@ function SetupForm({ token }: { token: string }) {
     try {
       await request('/businesses/activation', { method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...readBusiness(form), code: String(form.get('code')).trim() }),
+        body: JSON.stringify({ ...readBusiness(form), code: code.trim() }),
       })
+      clearActivation()
+      setCode('')
       setCreated(true)
       retry()
     } catch (failure) {
@@ -202,10 +211,11 @@ function SetupForm({ token }: { token: string }) {
     </ol>
     <section className="product-card">
       {created ? <><h2>Your business workspace is ready</h2><p>Add a branch, services and counters before publishing.</p>
-        <Link className="button primary" to="/account/admin">Configure your business <ArrowRight size={17} /></Link></> :
+        <Link className="button primary" to="/business/settings">Configure your business <ArrowRight size={17} /></Link></> :
         <form className="product-form" onSubmit={event => void submit(event)}>
           <BusinessFields />
-          <label>Business activation code<input name="code" type="password" autoComplete="off" required minLength={40} maxLength={150} /></label>
+          <label>Business activation code<input name="code" type="password" autoComplete="off" required minLength={40}
+            maxLength={150} value={code} onChange={event => setCode(event.target.value)} /></label>
           {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" className="button primary" disabled={busy}>{busy ? 'Activating…' : 'Activate business'} <ArrowRight size={17} /></button>
         </form>}

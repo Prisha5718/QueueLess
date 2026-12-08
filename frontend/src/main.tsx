@@ -3,34 +3,63 @@ import { AdminDashboard } from './AdminDashboard'
 import { OperatorDashboard } from './OperatorDashboard'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Building2, ListOrdered, Ticket, UserRound } from 'lucide-react'
 import { api, ApiError, type Token } from './api'
 import { DigitalToken } from './DigitalToken'
 import { CustomerDashboard } from './CustomerDashboard'
-import { Account, AccountNavigation, AuthForm, AuthProvider, ResetPassword, Unauthorized, useAuth } from './Auth'
+import { Account, AuthForm, AuthProvider, ResetPassword, Unauthorized, useAuth } from './Auth'
 import { Simulator } from './Simulator'
 import { BusinessDetails, BusinessSearch, BusinessSetup } from './Business'
 import './styles.css'
 import './product.css'
+import './design.css'
 
 function Wordmark() {
   return <Link to="/" className="brand" aria-label="QueueLess home"><span className="brand-icon"><ListOrdered size={19} /></span>Queue<span>Less</span></Link>
 }
 
 function Header() {
+  const { pathname, search } = useLocation()
   const { session, profile } = useAuth()
-  const roles = profile?.memberships.flatMap(item => item.roles) ?? []
+  const organization = new URLSearchParams(search).get('organization')
+  const businessQuery = organization ? '?organization=' + encodeURIComponent(organization) : ''
+  const canOperate = profile?.memberships.some(item => item.roles.includes('operator'))
+  const canManage = profile?.memberships.some(item => item.roles.includes('organization_admin'))
+  const customer = pathname.startsWith('/customer') && !/\/(login|register)$/.test(pathname)
+  const business = pathname.startsWith('/business/') && !/\/(login|register|setup)$/.test(pathname)
   return <header className="site-header"><div className="shell nav product-nav">
     <Wordmark />
-    <nav aria-label="Main navigation">
-      <Link to="/businesses">Find a business</Link>
-      {session && <Link to="/account/customer">My queues</Link>}
-      {session && roles.includes('operator') && <Link to="/account/operator">Operator</Link>}
-      {session && roles.includes('organization_admin') && <Link to="/account/admin">Manage</Link>}
-    </nav>
-    <div className="nav-actions"><AccountNavigation />{!session && <Link to="/register" className="button primary small">Create account</Link>}</div>
+    {session && customer && <nav aria-label="Customer navigation" className="workspace-tabs">
+      <NavLink to="/customer/discover">Find a business</NavLink><NavLink to="/customer/queues">My queues</NavLink>
+      <NavLink to="/customer/history">History</NavLink><NavLink to="/customer/notifications">Notifications</NavLink>
+      <NavLink to="/customer/profile">Profile</NavLink>
+    </nav>}
+    {session && business && <nav aria-label="Business navigation" className="workspace-tabs">
+      {canOperate && <NavLink to={'/business/queues' + businessQuery}>Live queues</NavLink>}
+      {canManage && <>
+        <NavLink to={'/business/catalog' + businessQuery}>Services &amp; counters</NavLink>
+        <NavLink to={'/business/staff' + businessQuery}>Staff</NavLink>
+        <NavLink to={'/business/analytics' + businessQuery}>Analytics</NavLink>
+        <NavLink to={'/business/settings' + businessQuery}>Settings</NavLink>
+      </>}
+      <NavLink to="/business/profile">Account</NavLink>
+    </nav>}
   </div></header>
+}
+
+function BusinessEntry() {
+  const { session, loading, profile } = useAuth()
+  if (loading) return <main id="main" className="shell product-page"><p role="status">Opening workspace…</p></main>
+  if (!session) return <Navigate to="/business/login" replace />
+  if (profile?.memberships.some(org => org.roles.includes('operator'))) return <Navigate to="/business/queues" replace />
+  if (profile?.memberships.some(org => org.roles.includes('organization_admin'))) return <Navigate to="/business/settings" replace />
+  return <Navigate to="/business/login" replace />
+}
+
+function LegacyBusiness() {
+  const { id } = useParams()
+  return <Navigate to={'/customer/businesses/' + id} replace />
 }
 
 function TokenCard({ token, example = false }: { token: Token; example?: boolean }) {
@@ -43,24 +72,21 @@ function Landing() {
   const { session } = useAuth()
   return <main id="main" className="product-home">
     <section className="shell product-hero">
-      <div>
-        <h1>Your time matters.<br /><em>Skip the wait.</em></h1>
-        <p className="intro">Join a queue before you arrive, track your turn in real time, and spend less time waiting.</p>
+      <div className="hero-copy">
+        <h1>Your turn.<br /><em>On your time.</em></h1>
+        <p className="intro">Join a queue before you arrive, follow your place in line, and get an update when it’s your turn.</p>
         <div className="actions">
-          <Link to={session ? '/businesses' : '/login'} className="button primary">{session ? 'Find a business' : 'Login'} <ArrowRight size={18} /></Link>
-          <Link to={session ? '/account/customer' : '/register'} className="button outline">{session ? 'My queues' : 'Create account'}</Link>
+          <Link to={session ? '/customer' : '/customer/login'} className="button primary"><UserRound size={18} /> Join as a customer <ArrowRight size={17} /></Link>
+          <Link to="/business" className="button outline"><Building2 size={18} /> Business portal</Link>
         </div>
       </div>
       <figure className="product-preview">
-        <TokenCard token={{ id: '', number: 'QLS-014', status: 'waiting', position: 3, estimated_wait_minutes: 8 }} example />
-        <figcaption>Illustrative token · example wait time</figcaption>
+        <div className="preview-ticket">
+          <TokenCard token={{ id: '', number: 'QLS-014', status: 'waiting', position: 3, estimated_wait_minutes: 8 }} example />
+          <div className="preview-progress" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+        </div>
+        <figcaption>Example digital ticket</figcaption>
       </figure>
-    </section>
-    <section className="shell entry-options" aria-label="Choose your workspace">
-      <Link to={session ? '/account/customer' : '/login'}><span className="tile-icon"><UserRound size={21} /></span>
-        <span><strong>I’m a customer</strong><small>Find businesses, join queues and track your turn.</small></span><ArrowRight size={18} /></Link>
-      <Link to="/operator/login"><span className="tile-icon"><Building2 size={21} /></span>
-        <span><strong>I’m a business operator</strong><small>Manage your business, customers and service queues.</small></span><ArrowRight size={18} /></Link>
     </section>
   </main>
 }
@@ -147,7 +173,7 @@ function Demo() {
 }
 
 function Info({ title, children }: { title: string; children: string }) {
-  return <main id="main" className="shell section info-page"><h1>{title}</h1><p>{children}</p><Link className="text-link" to="/businesses">Find a business <ArrowRight size={17} /></Link></main>
+  return <main id="main" className="shell section info-page"><h1>{title}</h1><p>{children}</p><Link className="text-link" to="/customer/discover">Find a business <ArrowRight size={17} /></Link></main>
 }
 
 function App() {
@@ -158,22 +184,40 @@ function App() {
   }, [pathname, hash])
   return <><a className="skip-link" href="#main">Skip to content</a><Header /><Routes>
     <Route path="/" element={<Landing />} />
-    <Route path="/dev/demo" element={hosted ? <Info title="Local demonstration">The interactive salon demo is available from a local QueueLess development checkout.</Info> : <Demo />} />
-    <Route path="/dev/simulator" element={hosted ? <Info title="Local simulator">The interactive college simulator is available from a local QueueLess development checkout.</Info> : <Simulator />} />
-    <Route path="/login" element={<AuthForm key="login" />} />
-    <Route path="/register" element={<AuthForm key="register" register />} />
-    <Route path="/operator/login" element={<AuthForm key="operator-login" operator />} />
-    <Route path="/operator/register" element={<AuthForm key="operator-register" operator register />} />
+    {import.meta.env.DEV && !hosted && <Route path="/dev/demo" element={<Demo />} />}
+    {import.meta.env.DEV && !hosted && <Route path="/dev/simulator" element={<Simulator />} />}
+    <Route path="/customer/login" element={<AuthForm key="customer-login" />} />
+    <Route path="/customer/register" element={<AuthForm key="customer-register" register />} />
+    <Route path="/business/login" element={<AuthForm key="business-login" operator />} />
+    <Route path="/business/register" element={<AuthForm key="business-register" operator register />} />
     <Route path="/reset-password" element={<ResetPassword />} />
     <Route path="/business/setup" element={<BusinessSetup />} />
-    <Route path="/businesses" element={<BusinessSearch />} />
-    <Route path="/businesses/:id" element={<BusinessDetails />} />
-    <Route path="/account" element={<Account />} />
-    <Route path="/account/customer" element={<CustomerDashboard />} />
-    <Route path="/account/operator" element={<OperatorDashboard />} />
-    <Route path="/account/admin" element={<AdminDashboard />} />
+    <Route path="/business" element={<BusinessEntry />} />
+    <Route path="/business/queues" element={<OperatorDashboard />} />
+    <Route path="/business/catalog" element={<AdminDashboard view="catalog" />} />
+    <Route path="/business/staff" element={<AdminDashboard view="staff" />} />
+    <Route path="/business/analytics" element={<AdminDashboard view="analytics" />} />
+    <Route path="/business/settings" element={<AdminDashboard view="settings" />} />
+    <Route path="/business/profile" element={<Account business />} />
+    <Route path="/customer" element={<CustomerDashboard />} />
+    <Route path="/customer/discover" element={<BusinessSearch />} />
+    <Route path="/customer/businesses/:id" element={<BusinessDetails />} />
+    <Route path="/customer/queues" element={<CustomerDashboard view="queues" />} />
+    <Route path="/customer/history" element={<CustomerDashboard view="history" />} />
+    <Route path="/customer/notifications" element={<CustomerDashboard view="notifications" />} />
+    <Route path="/customer/profile" element={<Account />} />
+    <Route path="/login" element={<AuthForm key="legacy-login" />} />
+    <Route path="/register" element={<AuthForm key="legacy-register" register />} />
+    <Route path="/operator/login" element={<AuthForm key="legacy-operator-login" operator />} />
+    <Route path="/operator/register" element={<Navigate to="/business/register" replace />} />
+    <Route path="/businesses" element={<Navigate to="/customer/discover" replace />} />
+    <Route path="/businesses/:id" element={<LegacyBusiness />} />
+    <Route path="/account" element={<Navigate to="/customer/profile" replace />} />
+    <Route path="/account/customer" element={<Navigate to="/customer/queues" replace />} />
+    <Route path="/account/operator" element={<Navigate to="/business/queues" replace />} />
+    <Route path="/account/admin" element={<Navigate to="/business/settings" replace />} />
     <Route path="/unauthorized" element={<Unauthorized />} />
-    <Route path="/privacy" element={<Info title="Privacy">{hosted ? "Your browser stores your authentication session. Queue data is available to authorized members of your organization. Sign out on shared devices." : "The demo stores a random participant identifier and token ID in this tab. In-memory state resets on restart, while PostgreSQL retains demo history. Use fictional data."}</Info>} />
+    <Route path="/privacy" element={<Info title="Privacy">QueueLess uses your account to protect your tickets, history, and notifications. The public catalog lists business information. Assigned staff see the ticket details they need to manage their queues. Sign out when using a shared device.</Info>} />
     <Route path="*" element={<Info title="Page not found">Return home using the navigation.</Info>} />
   </Routes></>
 }
