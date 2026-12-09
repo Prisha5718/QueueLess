@@ -36,12 +36,15 @@ class Settings(BaseSettings):
     database_url: SecretStr = SecretStr("")
     database_root_cert: str = ""
     synthetic_model_organization: UUID | None = None
+    local_business_code: SecretStr = SecretStr("")
     local_auth_key: SecretStr = SecretStr("")
 
 
     @model_validator(mode="after")
     def validate_hosted(self):
         local_key = self.local_auth_key.get_secret_value()
+        if self.local_business_code.get_secret_value() and not local_key:
+            raise ValueError("The local business credential requires isolated local authentication.")
         if local_key and (
             len(local_key.encode()) < 32 or self.environment != "development"
             or self.storage_mode != "postgres" or self.auth_mode != "disabled"
@@ -129,7 +132,7 @@ def create_app(settings: Settings | None = None, *, database_schema: str = "queu
         predictions = PredictionService(load_model(), model_scope)
     if database and settings.local_auth_key.get_secret_value():
         verifier = LocalIdentity(settings.local_auth_key.get_secret_value())
-        app.include_router(local_router(database, verifier))
+        app.include_router(local_router(database, verifier, settings.local_business_code.get_secret_value()))
     app.include_router(protected_router(database, verifier, predictions))
 
     @app.middleware("http")

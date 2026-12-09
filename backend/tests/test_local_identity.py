@@ -43,3 +43,8 @@ def test_local_token_requires_correct_issuer_audience_and_key():
     for raw in invalid:
         with pytest.raises(HTTPException, match="valid access token"):
             provider.verify(raw)
+
+
+def test_shared_activation_cannot_be_enabled_without_local_identity():
+    with pytest.raises(ValidationError, match="requires isolated local authentication"):
+        Settings(local_business_code="isolated fixture")

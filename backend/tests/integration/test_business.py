@@ -125,7 +125,7 @@ def test_migration_upgrades_and_preserves_existing_catalog(database, monkeypatch
         patch.setattr(migrations, "MIGRATIONS", tmp_path)
         assert migrations.migrate(database) == 4
         migrations.seed(database)
-    assert migrations.migrate(database) == 2
+    assert migrations.migrate(database) == 3
     assert migrations.migrate(database) == 0
     with database.transaction() as conn:
         assert conn.execute("SELECT count(*) AS n FROM organizations WHERE is_demo").fetchone()["n"] == 2

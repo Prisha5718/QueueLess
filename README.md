@@ -51,7 +51,7 @@ Hosted database changes follow the [migration and recovery runbook](docs/databas
 
 ## Engineering evidence
 
-- **Verification:** 83 backend tests passed, including 30 disposable PostgreSQL tests. Chromium verified the corrected product at 390 px, 768 px and 1440 px using signed local accounts. [Testing guide](docs/testing.md)
+- **Verification:** 85 backend tests passed, including 31 disposable PostgreSQL tests. Chromium verified the corrected product at 390 px, 768 px and 1440 px using signed local accounts. [Testing guide](docs/testing.md)
 - **Analytics:** reports group arrivals by a selected date range and timezone. Counter workload reflects observed sessions. [Metric definitions](docs/analytics.md)
 - **Prediction:** the operational ETA comes from the queue engine. A mixed-demand synthetic Ridge model failed the gate. A separate quiet-demand model is eligible for an explicitly configured local demonstration. [Evaluation report](docs/ml-evaluation.md)
 - **Release preparation:** staged configuration, dependency audit, two-process probe, migration recovery rehearsal and owner approval checkpoints. [Readiness matrix](docs/release-readiness.md)

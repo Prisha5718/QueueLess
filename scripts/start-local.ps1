@@ -107,9 +107,14 @@ try {
     if (-not $ready) { throw 'The local backend did not become ready.' }
     Write-Host 'QueueLess local product http://127.0.0.1:3000/'
     Remove-Item Env:\QLS_LOCAL_AUTH_KEY, Env:\QLS_DATABASE_URL -ErrorAction SilentlyContinue
+    $localBusinessCode = $env:QLS_LOCAL_BUSINESS_CODE
+    Remove-Item Env:\QLS_LOCAL_BUSINESS_CODE -ErrorAction SilentlyContinue
     Push-Location $frontend
     try { Run-Native 'npm.cmd' @('run', 'dev', '--', '--host', '127.0.0.1') }
-    finally { Pop-Location }
+    finally {
+        Pop-Location
+        if ($localBusinessCode) { $env:QLS_LOCAL_BUSINESS_CODE = $localBusinessCode }
+    }
 } finally {
     $api.Refresh()
     if (-not $api.HasExited) { Stop-Process -Id $api.Id }

@@ -18,3 +18,5 @@ Chromium captured these screens from the corrected product with real local Postg
 | Current token and service actions | [1440 px](assets/product/1440-12-current-token.webp) | [768 px](assets/product/768-12-current-token.webp) | [390 px](assets/product/390-12-current-token.webp) |
 | Counter management | [1440 px](assets/product/1440-13-counter-management.webp) | [768 px](assets/product/768-13-counter-management.webp) | [390 px](assets/product/390-13-counter-management.webp) |
 | Business analytics | [1440 px](assets/product/1440-14-business-analytics.webp) | [768 px](assets/product/768-14-business-analytics.webp) | [390 px](assets/product/390-14-business-analytics.webp) |
+| Invited employee’s workspace | [1440 px](assets/product/1440-15-invited-employee.webp) | — | — |
+| Owner’s workspace with the same desk | [1440 px](assets/product/1440-16-owner-same-desk.webp) | — | — |

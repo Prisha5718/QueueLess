@@ -39,7 +39,7 @@ class QueueRepository:
 
 
 @contextmanager
-def postgres_engine(conn: Connection, organization: Organization) -> Iterator[QueueEngine]:
+def postgres_engine(conn: Connection, organization: Organization, *, actor: UUID | None = None) -> Iterator[QueueEngine]:
     store = load_store(conn, organization)
     tokens, counters, sessions = store.tokens.copy(), store.counters.copy(), store.sessions.copy()
     event_ids = {event.id for event in store.events}
@@ -50,10 +50,10 @@ def postgres_engine(conn: Connection, organization: Organization) -> Iterator[Qu
     for event in store.events:
         if event.id not in event_ids:
             conn.execute(
-                """INSERT INTO queue_events (id, organization_id, kind, timestamp, service_id, counter_id, token_id)
+                """INSERT INTO queue_events (id, organization_id, kind, timestamp, service_id, counter_id, token_id, actor_user_id)
                    VALUES (%(id)s, %(organization_id)s, %(kind)s, %(timestamp)s,
-                           %(service_id)s, %(counter_id)s, %(token_id)s)""",
-                {**asdict(event), "organization_id": organization.id},
+                           %(service_id)s, %(counter_id)s, %(token_id)s, %(actor)s)""",
+                {**asdict(event), "organization_id": organization.id, "actor": actor},
             )
 
 def load_store(conn: Connection, organization: Organization) -> MemoryStore:

@@ -1,9 +1,8 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { ArrowRight, Building2, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { ApiError, request } from './api'
-import { clearActivation, rememberActivation } from './activation'
 import './auth.css'
 
 type Session = { access_token: string; user: { email?: string; user_metadata?: { full_name?: unknown } } }
@@ -112,7 +111,7 @@ function AuthPanel({ title, children }: { title: string; children: ReactNode }) 
 }
 
 export function AuthForm({ register = false, operator = false }: { register?: boolean; operator?: boolean }) {
-  const { session, loading, profile, error: profileError, localSession } = useAuth()
+  const { session, loading, profile, error: profileError, localSession, retry } = useAuth()
   const location = useLocation()
   const base = operator ? '/business' : '/customer'
   const next = new URLSearchParams(location.search).get('next') ?? ''
@@ -127,14 +126,8 @@ export function AuthForm({ register = false, operator = false }: { register?: bo
   const [notice, setNotice] = useState('')
   const [visible, setVisible] = useState(false)
   const [recover, setRecover] = useState(false)
-  const [provisional, setProvisional] = useState<Session | null>(null)
-
-  async function verifyCode(current: Session, code: string) {
-    await request('/businesses/activation/check', { method: 'POST', headers: {
-      'Content-Type': 'application/json', Authorization: 'Bearer ' + current.access_token,
-    }, body: JSON.stringify({ code }) })
-    rememberActivation(current.access_token, code)
-  }
+  const [signedIn, setSignedIn] = useState(false)
+  const setup = new URLSearchParams(location.search).has('setup')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -142,7 +135,7 @@ export function AuthForm({ register = false, operator = false }: { register?: bo
     const form = new FormData(event.currentTarget)
     const credentials = { email: String(form.get('email')).trim(), password: String(form.get('password') ?? '') }
     const fullName = String(form.get('full_name') ?? '').trim()
-    const activationCode = String(form.get('code') ?? '').trim()
+    const activationCode = String(form.get('code') ?? '')
     setError('')
     if (register && !fullName) {
       setError('Enter your full name.')
@@ -161,37 +154,39 @@ export function AuthForm({ register = false, operator = false }: { register?: bo
         if (result.error) throw result.error
         setNotice('If the address is registered, you’ll receive a reset link. Open it in this browser.')
       } else if (localAuth) {
-        const current = provisional ?? await request<Session>(register ? '/local/register' : '/local/login', {
+        const path = register ? operator ? '/local/business/register' : '/local/register' : '/local/login'
+        const current = await request<Session>(path, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...credentials, ...(register && { full_name: fullName }) }),
+          body: JSON.stringify({ ...credentials, ...(register && { full_name: fullName }),
+            ...(register && operator && { code: activationCode, business_name: String(form.get('business_name')).trim() }) }),
         })
-        if (register && operator) {
-          setProvisional(current)
-          await verifyCode(current, activationCode)
-        }
+        setSignedIn(true)
         localSession(current)
       } else if (register && client) {
-        const result = provisional ? null : await client.auth.signUp({
-          ...credentials, options: { emailRedirectTo: window.location.origin + (operator ? '/operator/login' : '/login') +
-            (operator ? '?setup=1' : query), data: { full_name: fullName } },
+        const result = await client.auth.signUp({
+          ...credentials, options: { emailRedirectTo: window.location.origin + (operator ? '/operator/login?setup=1' : '/login' + query),
+            data: { full_name: fullName } },
         })
-        if (result?.error) throw result.error
-        const current = provisional ?? result?.data.session
-        if (!current) {
-          setNotice(operator
-            ? 'Verify your email in this browser, then enter your activation code when you set up the business.'
-            : 'Check your email for a verification link. Open it in this browser to continue.')
-        } else if (operator) {
-          setProvisional(current)
-          await verifyCode(current, activationCode)
-        }
+        if (result.error) throw result.error
+        if (!result.data.session) setNotice(operator
+          ? 'Verify your email, then enter your business name and activation code to complete registration.'
+          : 'Check your email for a verification link. Open it in this browser to continue.')
+        else if (operator) {
+          await request('/businesses/activation', {
+            method: 'POST', headers: { Authorization: 'Bearer ' + result.data.session.access_token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: String(form.get('business_name')).trim(), code: activationCode, category: 'Other' }),
+          })
+          retry()
+          setSignedIn(true)
+        } else setSignedIn(true)
       } else if (client) {
         const result = await client.auth.signInWithPassword(credentials)
         if (result.error) throw result.error
+        setSignedIn(true)
       }
     } catch (failure) {
       const code = typeof failure === 'object' && failure && 'code' in failure ? failure.code : null
-      if (operator && register && failure instanceof ApiError && [400, 429].includes(failure.status)) {
+      if (operator && register && failure instanceof ApiError && [400, 409, 429].includes(failure.status)) {
         setError(failure.message)
         return
       }
@@ -204,23 +199,24 @@ export function AuthForm({ register = false, operator = false }: { register?: bo
     }
   }
 
+  const hasStaffRole = profile?.memberships.some(item => item.roles.includes('operator') || item.roles.includes('organization_admin'))
   if (session && !loading && profile && !busy && !error) {
-    if (!operator) return <Navigate to={destination} replace />
-    if (profile.memberships.some(item => item.roles.includes('operator'))) return <Navigate to="/business/queues" replace />
-    if (profile.memberships.some(item => item.roles.includes('organization_admin'))) return <Navigate to="/business/settings" replace />
-    if (register || new URLSearchParams(location.search).has('setup')) return <Navigate to="/business/setup" replace />
-    return <AuthPanel title="Business access unavailable"><p>Your account does not have a business role.</p>
-      <Link className="text-link" to="/business/setup">Activate an approved business</Link>
-      <Link className="text-link" to="/customer">Open customer workspace</Link></AuthPanel>
+    if (!operator && (signedIn || !register)) return <Navigate to={destination} replace />
+    if (operator && (signedIn || setup)) {
+      if (profile.memberships.some(item => item.roles.includes('operator'))) return <Navigate to="/business/queues" replace />
+      if (hasStaffRole) return <Navigate to="/business/settings" replace />
+      if (setup) return <Navigate to="/business/setup" replace />
+    }
   }
+  const membershipError = operator && signedIn && profile && !hasStaffRole
+    ? 'This account has no authorized business membership. Sign in with your business credentials.' : ''
   const title = recover ? 'Reset your password' : operator
-    ? register ? 'Create a business account' : 'Sign in to your business workspace'
-    : register ? 'Create your customer account' : 'Sign in to QueueLess'
+    ? register ? 'Create a business account' : 'Business sign in'
+    : register ? 'Create your customer account' : 'Customer sign in'
   return <AuthPanel title={title}>
-    {operator && <p className="auth-lane"><Building2 size={17} /> Business workspace</p>}
+    <Link className="auth-back text-link" to={register ? base + '/login' + query : '/'}><ArrowLeft size={16} /> Back</Link>
     {!client && !localAuth ? <p>Sign-in is unavailable in this environment.</p> :
-      profileError ? <><p role="alert">{profileError}</p><Link to="/customer/profile">Open account</Link></> :
-      loading && !provisional ? <p role="status">Restoring your session…</p> :
+      loading ? <p role="status">Restoring your session…</p> :
       notice ? <><p className="auth-inbox" role="status"><Mail size={20} aria-hidden="true" />{notice}</p>
         {register ? <Link className="text-link" to={base + '/login' + query}>Back to sign in</Link> :
           <button type="button" className="text-link auth-recovery"
@@ -231,22 +227,23 @@ export function AuthForm({ register = false, operator = false }: { register?: bo
           ? 'Use your personal credentials and the activation code issued for your business.'
           : register ? 'Create an account to join queues and track your turn.' : 'Use your email and password to continue.'}</p>
         <form onSubmit={event => void submit(event)}>
-          {register && <label>Full name<input name="full_name" autoComplete="name" maxLength={100} readOnly={Boolean(provisional)} required /></label>}
-          <label>{operator ? 'Work email address' : 'Email address'}<input name="email" type="email" autoComplete="email" readOnly={Boolean(provisional)} required /></label>
+          {register && operator && <label>Business name<input name="business_name" maxLength={100} autoComplete="organization" required /></label>}
+          {register && <label>{operator ? 'Employee name' : 'Full name'}<input name="full_name" autoComplete="name" maxLength={100} required /></label>}
+          <label>Email address<input name="email" type="email" autoComplete="email" required /></label>
           {!recover && <>
             <div className="password-field"><label>Password<input name="password" type={visible ? 'text' : 'password'}
               autoComplete={register ? 'new-password' : 'current-password'} minLength={register ? 10 : undefined}
-              maxLength={128} readOnly={Boolean(provisional)} required /></label>
+              maxLength={128} required /></label>
               <button type="button" onClick={() => setVisible(value => !value)} aria-label={visible ? 'Hide password' : 'Show password'}>
                 {visible ? <EyeOff size={19} /> : <Eye size={19} />}</button></div>
             {register && <><label>Confirm password<input name="confirm" type={visible ? 'text' : 'password'}
               autoComplete="new-password" required /></label><small>Use 10 or more characters.</small></>}
           </>}
           {register && operator && <label>Business activation code<input name="code" type="password"
-            autoComplete="off" minLength={40} maxLength={150} required />
+            autoComplete="off" maxLength={150} required />
             <small>Issued by QueueLess. Your personal password is used for daily sign-in.</small></label>}
-          {register && <Link className="text-link" to="/privacy">Privacy information</Link>}
-          {error && <p className="error" role="alert">{error}</p>}
+          {(error || membershipError || (signedIn && profileError)) &&
+            <p className="error" role="alert">{error || membershipError || profileError}</p>}
           <button className="button primary" disabled={busy} type="submit">
             {busy ? 'Please wait…' : recover ? 'Send reset link' : register ? 'Create account' : 'Sign in'} <ArrowRight size={16} aria-hidden="true" />
           </button>
@@ -254,8 +251,7 @@ export function AuthForm({ register = false, operator = false }: { register?: bo
         {client && !register && <button type="button" className="text-link auth-recovery"
           onClick={() => { setRecover(value => !value); setError('') }}>{recover ? 'Back to sign in' : 'Forgot password?'}</button>}
         <div className="auth-switch">
-          <Link className="text-link" to={base + (register ? '/login' : '/register') + query}>{register ? 'Already registered? Sign in' : 'Create an account'}</Link>
-          <Link className="text-link" to={(operator ? '/customer' : '/business') + (register ? '/register' : '/login')}>{operator ? 'Customer access' : 'Business operator access'}</Link>
+          <Link className="text-link" to={base + (register ? '/login' : '/register') + query}>{register ? 'Already registered? Sign in' : 'Create account'}</Link>
         </div>
       </>}
   </AuthPanel>
@@ -313,7 +309,6 @@ export function Account({ business = false }: { business?: boolean }) {
     setSigningOut(true)
     setLogoutError('')
     try {
-      clearActivation()
       if (localAuth) localSession(null)
       const result = await client?.auth.signOut({ scope: 'local' })
       if (result?.error) throw result.error

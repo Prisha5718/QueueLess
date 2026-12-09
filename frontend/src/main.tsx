@@ -69,21 +69,20 @@ function TokenCard({ token, example = false }: { token: Token; example?: boolean
 }
 
 function Landing() {
-  const { session } = useAuth()
   return <main id="main" className="product-home">
     <section className="shell product-hero">
       <div className="hero-copy">
-        <h1>Your turn.<br /><em>On your time.</em></h1>
-        <p className="intro">Join a queue before you arrive, follow your place in line, and get an update when it’s your turn.</p>
+        <h1>Skip the line.<br /><em>Keep your turn.</em></h1>
+        <p className="intro">Join queues from anywhere and know when to arrive. Give your team one place to manage the people waiting.</p>
         <div className="actions">
-          <Link to={session ? '/customer' : '/customer/login'} className="button primary"><UserRound size={18} /> Join as a customer <ArrowRight size={17} /></Link>
-          <Link to="/business" className="button outline"><Building2 size={18} /> Business portal</Link>
+          <Link to="/customer/login" className="button primary"><UserRound size={18} /> Join as a Customer <ArrowRight size={17} /></Link>
+          <Link to="/business/login" className="button outline"><Building2 size={18} /> Join as a Business</Link>
         </div>
       </div>
       <figure className="product-preview">
         <div className="preview-ticket">
           <TokenCard token={{ id: '', number: 'QLS-014', status: 'waiting', position: 3, estimated_wait_minutes: 8 }} example />
-          <div className="preview-progress" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+          <div className="preview-track" aria-hidden="true"><span>Join remotely</span><span>Track your place</span><span>Get called</span></div>
         </div>
         <figcaption>Example digital ticket</figcaption>
       </figure>

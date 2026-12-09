@@ -1,3 +1,4 @@
+import { request } from './api'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { UsersRound } from 'lucide-react'
 import { Analytics } from './Analytics'
@@ -179,6 +180,42 @@ function Assignments({ data, busy, profileId, mutate }: { data: Workspace; busy:
   </section>
 }
 
+function InviteEmployee({ organization, token }: { organization: string; token: string }) {
+  const [busy, setBusy] = useState(false)
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  async function invite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const email = String(new FormData(event.currentTarget).get('email')).trim()
+    setBusy(true)
+    setError('')
+    setCode('')
+    try {
+      const result = await request<{ code: string }>('/organizations/' + organization + '/employee-invitations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ email }),
+      })
+      setCode(result.code)
+    } catch (failure) {
+      setError((failure as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <section className="staff-card">
+    <h2>Invite an employee</h2>
+    <p>Share the one-time code privately. The employee enters it with this business name and their own email and password.</p>
+    <form onSubmit={event => void invite(event)} className="staff-form">
+      <label className="staff-field">Employee email<input type="email" name="email" maxLength={254} required /></label>
+      <button className="button primary" disabled={busy}>Create employee invitation</button>
+    </form>
+    {error && <p role="alert">{error}</p>}
+    {code && <label className="staff-field">One-time invitation<input readOnly value={code} onFocus={event => event.target.select()} />
+      <small>Expires in 24 hours. Assign a counter after the employee registers.</small></label>}
+  </section>
+}
+
 const titles = { settings: 'Business settings', catalog: 'Services and counters', staff: 'Staff', analytics: 'Analytics' }
 type AdminProps = { data: Workspace; busy: boolean; mutate: Mutate; profileId: string }
 
@@ -187,7 +224,7 @@ export function AdminDashboard({ view }: { view: keyof typeof titles }) {
     const props = { data, busy, mutate, profileId }
     if (view === 'analytics') return <Analytics {...scope} />
     if (view === 'settings') return <PublicationPanel key={scope.organization + scope.token} {...scope} {...props} />
-    if (view === 'staff') return <div className="staff-grid"><Members {...props} /><Assignments {...props} /></div>
+    if (view === 'staff') return <div className="staff-grid"><InviteEmployee key={scope.organization + scope.token} {...scope} /><Members {...props} /><Assignments {...props} /></div>
     return <div className="staff-grid catalog-grid">
       <BranchEditor {...props} />
       <Editor entity="service" entries={data.services}>{service => <ServiceForm service={service} {...props} />}</Editor>

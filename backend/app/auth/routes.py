@@ -7,10 +7,10 @@ from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg import Connection
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict, UUID4
+from pydantic import BaseModel, ConfigDict, Field, UUID4
 
 from ..business.service import (
-    ActivationCheck, ActivationInput, BusinessInput, Publication, check_activation, discover, lock_enrollment, publish,
+    ActivationCheck, ActivationInput, BusinessInput, Publication, check_activation, discover, issue_code, lock_enrollment, publish,
     redeem,
 )
 from ..engine.models import CounterAction, MissingRecord, Organization, QueueConflict, ServiceAction
@@ -58,6 +58,11 @@ class AssignmentChange(BaseModel):
     branch_id: UUID
     counter_id: UUID
     enabled: bool
+
+
+class EmployeeInvitation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=5, max_length=254, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
 class OperatorCall(CallRequest):
@@ -152,13 +157,18 @@ def protected_router(
             org = lock_enrollment(conn, organization_id, user.id)
             return issue_token(conn, org, user.id, service_id, predictions)
 
+    @router.post("/organizations/{organization_id}/employee-invitations", status_code=201)
+    def employee_invitation(organization_id: UUID, data: EmployeeInvitation, user: User) -> dict[str, str]:
+        with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, _):
+            return {"code": issue_code(conn, 24, data.email, org.id)}
+
     @router.get("/organizations/{organization_id}/publication")
     def publication(organization_id: UUID, user: User) -> dict:
         with organization_access(database, organization_id, user.id, {Role.ADMIN}, read_only=True) as (conn, org, _):
             row = conn.execute(
                 """SELECT category, description, published, enrollment_open,
                    EXISTS (SELECT 1 FROM business_activation_codes
-                           WHERE organization_id=%s AND redeemed_by=%s) AS can_assign_self
+                           WHERE organization_id=%s AND redeemed_by=%s AND target_organization_id IS NULL) AS can_assign_self
                    FROM business_profiles WHERE organization_id=%s""", (org.id, user.id, org.id),
             ).fetchone()
             if not row:
@@ -187,7 +197,7 @@ def protected_router(
     def owner_assignment(organization_id: UUID, data: AssignmentChange, user: User) -> Response:
         with organization_access(database, organization_id, user.id, {Role.ADMIN}) as (conn, org, roles):
             if Role.OPERATOR not in roles or not conn.execute(
-                "SELECT 1 FROM business_activation_codes WHERE organization_id=%s AND redeemed_by=%s",
+                "SELECT 1 FROM business_activation_codes WHERE organization_id=%s AND redeemed_by=%s AND target_organization_id IS NULL",
                 (org.id, user.id),
             ).fetchone():
                 raise denied()
@@ -276,7 +286,7 @@ def protected_router(
     def call(organization_id: UUID, counter_id: UUID, request: OperatorCall, user: User) -> AssignedToken | None:
         with organization_access(database, organization_id, user.id, {Role.OPERATOR}) as (conn, org, _):
             require_counter(conn, organization_id, user.id, counter_id)
-            with postgres_engine(conn, org) as engine:
+            with postgres_engine(conn, org, actor=user.id) as engine:
                 counter, _ = engine.counter(counter_id)
                 if request.service_id not in counter.service_ids:
                     raise denied()
@@ -293,7 +303,7 @@ def protected_router(
     ) -> AssignedToken:
         with organization_access(database, organization_id, user.id, {Role.OPERATOR}) as (conn, org, _):
             require_counter(conn, organization_id, user.id, counter_id)
-            with postgres_engine(conn, org) as engine:
+            with postgres_engine(conn, org, actor=user.id) as engine:
                 counter, _ = engine.counter(counter_id)
                 if counter.token_id != request.token_id:
                     raise MissingRecord("Assigned token not found.")
@@ -311,7 +321,7 @@ def protected_router(
     def availability(organization_id: UUID, counter_id: UUID, action: CounterAction, user: User) -> CounterResponse:
         with organization_access(database, organization_id, user.id, {Role.OPERATOR}) as (conn, org, _):
             require_counter(conn, organization_id, user.id, counter_id)
-            with postgres_engine(conn, org) as engine:
+            with postgres_engine(conn, org, actor=user.id) as engine:
                 return CounterResponse.from_counter(engine.change_counter(counter_id, action))
 
     @router.get("/organizations/{organization_id}/analytics")

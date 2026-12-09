@@ -26,4 +26,10 @@ Public join verifies the active listing inside the same organization transaction
 
 The activation API additionally requires the backend's Supabase publishable or legacy anon key in `QLS_AUTH_PUBLISHABLE_KEY` for verified-email lookup. A hosted redirect allowlist must permit the approved frontend's customer login, operator login and reset-password callbacks, including their required query strings. There was no hosted rollout or hosted verification of these flows. Hosted migration `0005_business_activation.sql` needs separate approval. [Database recovery procedure](database-recovery.md)
 
-Business registration asks for the activation code and the individual's personal credentials. With local sign-in, an authenticated check runs before setup. If email confirmation is required by Supabase, the setup form asks for the code again after confirmation. The code is kept only in memory between authenticated screens, never in session or local storage. The existing customer and operator email callback paths remain available. Catalog and publication settings now open on separate business pages.
+## Employee registration
+
+In isolated development, the configured shared credential creates a new business and its first employee in a single database transaction. The login email is a local identifier. Local registration has no email delivery or verification. A rejected credential leaves no local account, membership or organization.
+
+To join an existing workspace the administrator issues a one-time, email-bound invitation from **Staff**. The invitation fixes the organization ID and grants only the operator role. After registration, an administrator assigns a counter. An employee can never join or select a tenant using business name alone. The trusted activation CLI can inspect or revoke an unused invitation using its ID. Staff queue events record the authenticated actor.
+
+Hosted signup retains Supabase email confirmation and individually issued business activation codes. It can use the same organization-scoped staff invitations after the email has been verified. Hosted provider settings were not changed.

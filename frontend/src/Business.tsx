@@ -3,7 +3,6 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { ArrowRight, Building2, MapPin, Search, Ticket } from 'lucide-react'
 import { request } from './api'
 import { useAuth } from './Auth'
-import { activationFor, clearActivation } from './activation'
 
 export const categories = ['Salon', 'Clinic', 'Bank', 'Education', 'Public service', 'Other']
 
@@ -182,7 +181,7 @@ function SetupForm({ token }: { token: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [created, setCreated] = useState(false)
-  const [code, setCode] = useState(() => activationFor(token))
+  const [code, setCode] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -194,7 +193,6 @@ function SetupForm({ token }: { token: string }) {
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...readBusiness(form), code: code.trim() }),
       })
-      clearActivation()
       setCode('')
       setCreated(true)
       retry()

@@ -44,18 +44,21 @@ class Publication(BaseModel):
     enrollment_open: bool
 
 
-def issue(database: Database, hours: int, email: str | None) -> str:
-    if not 1 <= hours <= 168:
-        raise ValueError("Expiration must be between 1 and 168 hours.")
-    identifier = uuid4()
-    secret = secrets.token_urlsafe(32)
-    with database.transaction() as conn:
-        conn.execute(
-            """INSERT INTO business_activation_codes (id, digest, expires_at, intended_email)
-               VALUES (%s, %s, clock_timestamp() + %s * interval '1 hour', %s)""",
-            (identifier, hashlib.sha256(secret.encode()).digest(), hours, email.casefold() if email else None),
-        )
+def issue_code(conn: Connection, hours: int, email: str | None, target: UUID | None = None) -> str:
+    if not 1 <= hours <= 168 or (target and not email):
+        raise ValueError("Activation requires a valid expiration and invitations require an email.")
+    identifier, secret = uuid4(), secrets.token_urlsafe(32)
+    conn.execute(
+        """INSERT INTO business_activation_codes (id,digest,expires_at,intended_email,target_organization_id)
+           VALUES (%s,%s,clock_timestamp() + %s * interval '1 hour',%s,%s)""",
+        (identifier, hashlib.sha256(secret.encode()).digest(), hours, email.casefold() if email else None, target),
+    )
     return f"{identifier}.{secret}"
+
+
+def issue(database: Database, hours: int, email: str | None) -> str:
+    with database.transaction() as conn:
+        return issue_code(conn, hours, email)
 
 
 def limit_attempts(database: Database, user: UUID) -> None:
@@ -103,26 +106,43 @@ def check_activation(database: Database, user: UUID, email: str, code: str) -> N
         checked_code(conn, code, user, email)
 
 
+def create_business(conn: Connection, user: UUID, data: BusinessInput) -> UUID:
+    organization = uuid4()
+    conn.execute("INSERT INTO organizations (id,name,description,active) VALUES (%s,%s,%s,true)",
+                 (organization, data.name, data.description))
+    conn.execute("INSERT INTO business_profiles (organization_id,category,description) VALUES (%s,%s,%s)",
+                 (organization, data.category, data.description))
+    for role in (Role.ADMIN, Role.OPERATOR):
+        change_membership(conn, organization, user, role, True)
+    return organization
+
+
+def redeem_locked(conn: Connection, row: dict, user: UUID, data: BusinessInput) -> UUID:
+    if row["redeemed_at"]:
+        return row["organization_id"]
+    organization = row["target_organization_id"]
+    if organization:
+        target = conn.execute(
+            """SELECT name FROM organizations WHERE id=%s AND active AND NOT is_demo FOR UPDATE""",
+            (organization,),
+        ).fetchone()
+        if not target or target["name"].casefold() != data.name.casefold():
+            raise HTTPException(400, "This activation code could not be used.")
+        change_membership(conn, organization, user, Role.OPERATOR, True)
+    else:
+        organization = create_business(conn, user, data)
+    conn.execute(
+        """UPDATE business_activation_codes SET redeemed_at=clock_timestamp(), redeemed_by=%s, organization_id=%s
+           WHERE id=%s""", (user, organization, row["id"]),
+    )
+    return organization
+
+
 def redeem(database: Database, user: UUID, email: str, data: ActivationInput) -> UUID:
     limit_attempts(database, user)
     with database.transaction() as conn:
         row = checked_code(conn, data.code, user, email, lock=True)
-        if row["redeemed_at"]:
-            return row["organization_id"]
-        organization = uuid4()
-        conn.execute(
-            "INSERT INTO organizations (id,name,description,active) VALUES (%s,%s,%s,true)",
-            (organization, data.name, data.description),
-        )
-        conn.execute("INSERT INTO business_profiles (organization_id,category,description) VALUES (%s,%s,%s)",
-                     (organization, data.category, data.description))
-        for role in (Role.ADMIN, Role.OPERATOR):
-            change_membership(conn, organization, user, role, True)
-        conn.execute(
-            """UPDATE business_activation_codes SET redeemed_at=clock_timestamp(), redeemed_by=%s, organization_id=%s
-               WHERE id=%s""", (user, organization, row["id"]),
-        )
-        return organization
+        return redeem_locked(conn, row, user, data)
 
 
 def publish(conn: Connection, organization: UUID, data: Publication) -> None:

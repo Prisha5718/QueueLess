@@ -66,5 +66,5 @@ class Database:
 
     def check(self) -> None:
         with self.transaction() as conn:
-            if not conn.execute("SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0006_local_account_name') AS ready").fetchone()["ready"]:
+            if not conn.execute("SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0007_employee_registration') AS ready").fetchone()["ready"]:
                 raise StorageUnavailable("The QueueLess database migrations have not been applied.")

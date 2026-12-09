@@ -119,7 +119,7 @@ def test_milestone_seven_upgrade_preserves_unobserved_history(database, monkeypa
                  status,created_at,cancelled_at) VALUES (%s,'OLD-001',1,%s,%s,%s,%s,'cancelled',now(),now())""",
             (identifier, uuid4(), catalog.organization, catalog.main.branch, catalog.main.service),
         )
-    assert migrations.migrate(database) == 3
+    assert migrations.migrate(database) == 4
     assert migrations.migrate(database) == 0
     with database.transaction() as conn:
         assert conn.execute("SELECT status FROM tokens WHERE id=%s", (identifier,)).fetchone()["status"] == "cancelled"

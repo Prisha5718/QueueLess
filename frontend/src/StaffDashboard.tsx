@@ -3,7 +3,7 @@ import { Navigate, useSearchParams } from 'react-router-dom'
 import { request } from './api'
 import { LiveStatus } from './live'
 import { useWorkspace } from './useWorkspace'
-import { useAuth } from './Auth'
+import { displayName, useAuth } from './Auth'
 import './staff.css'
 
 export type StaffRole = 'operator' | 'organization_admin'
@@ -19,10 +19,11 @@ export function StaffDashboard<T>({ role, title, children }: {
   if (!loading && !session) return <Navigate to="/business/login" replace />
   const organizations = profile?.memberships.filter(org => org.roles.includes(role)) ?? []
   return <main className="shell staff-page" id="main">
-    <header className="workspace-heading"><h1>{title}</h1></header>
+    <header className="workspace-heading"><h1>{title}</h1>
+      {organizations.length > 0 && <p>{displayName(session) || session?.user.email}</p>}</header>
     {loading && <p role="status">Verifying your access…</p>}
     {error && <div role="alert">{error} <button className="button outline" onClick={retry}>Retry</button></div>}
-    {profile && !organizations.length && <p>This area requires an explicit {role === 'operator' ? 'operator' : 'administrator'} membership.</p>}
+    {profile && !organizations.length && <Navigate to="/business/login" replace />}
     {profile && session && organizations.length > 0 &&
       <StaffOrganizations<T> key={profile.id + ':' + role} organizations={organizations} token={session.access_token}
         endpoint={role === 'operator' ? '/operator' : '/admin'}>

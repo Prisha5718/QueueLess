@@ -9,3 +9,5 @@ The design uses deep teal for primary actions, a cool neutral canvas, white surf
 The first visual review at 390, 768 and 1440 px showed the mobile navigation wrapping and the ticket sitting beneath a redundant single-business control. The final iteration uses a compact scrollable tab row, displays the current business directly when no choice exists, and puts the active ticket above service controls on mobile.
 
 [Queue feature preservation matrix](product-feature-matrix.md)
+
+The next review rebuilds the hero with an offset ticket board and a service timeline on a pale surface. The login and registration forms share compact spacing, lighter typography and explicit Back links. Local Chromium captures show both the original owner and the invited employee sharing a desk while their business navigation reflects their different roles.

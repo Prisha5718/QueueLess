@@ -1,12 +1,16 @@
 import hashlib
 import hmac
 import secrets
+from datetime import datetime, timezone
 from time import time
 from uuid import UUID, uuid4
 
 import jwt
 from fastapi import APIRouter, HTTPException
+from psycopg import Connection
 from pydantic import BaseModel, ConfigDict, Field
+
+from ..business.service import BusinessInput, Title, checked_code, redeem_locked
 
 from ..persistence.database import Database
 from .access import initialize_profile
@@ -23,6 +27,12 @@ class Credentials(BaseModel):
 
 class Registration(Credentials):
     full_name: str = Field(default="", max_length=100)
+
+
+class EmployeeRegistration(Credentials):
+    full_name: Title
+    business_name: Title
+    code: str = Field(min_length=1, max_length=150)
 
 
 def password_hash(password: str, salt: bytes) -> bytes:
@@ -50,25 +60,61 @@ class LocalIdentity:
         }, self.key, algorithm="HS256"), "user": {"email": email, "user_metadata": {"full_name": full_name}}}
 
 
-def local_router(database: Database, identity: LocalIdentity) -> APIRouter:
+def local_router(database: Database, identity: LocalIdentity, registration_code: str = "") -> APIRouter:
     router = APIRouter(prefix="/api/v1/local")
+
+    def create_account(conn: Connection, identifier: UUID, email: str, full_name: str,
+                       salt: bytes, digest: bytes) -> None:
+        initialize_profile(conn, identifier)
+        if not conn.execute(
+            """INSERT INTO local_accounts (id,email,salt,password_hash,full_name)
+               VALUES (%s,%s,%s,%s,%s) ON CONFLICT (email) DO NOTHING RETURNING id""",
+            (identifier, email, salt, digest, full_name),
+        ).fetchone():
+            raise HTTPException(409, "Could not create this account.")
 
     @router.post("/register", status_code=201)
     def register(data: Registration) -> dict:
-        email = data.email.casefold()
         identifier, salt = uuid4(), secrets.token_bytes(16)
+        email, name = data.email.casefold(), data.full_name.strip()
         digest = password_hash(data.password, salt)
-        # Keep uniqueness handling inside SQL so the storage adapter does not mask it.
         with database.transaction() as conn:
-            initialize_profile(conn, identifier)
-            result = conn.execute(
-                """INSERT INTO local_accounts (id,email,salt,password_hash,full_name)
-                   VALUES (%s,%s,%s,%s,%s) ON CONFLICT (email) DO NOTHING RETURNING id""",
-                (identifier, email, salt, digest, data.full_name.strip()),
-            ).fetchone()
-            if not result:
-                raise HTTPException(409, "Could not create this account.")
-        return identity.session(identifier, email, data.full_name.strip())
+            create_account(conn, identifier, email, name, salt, digest)
+        return identity.session(identifier, email, name)
+
+    @router.post("/business/register", status_code=201)
+    def register_employee(data: EmployeeRegistration) -> dict:
+        identifier, email = uuid4(), data.email.casefold()
+        with database.transaction() as conn:
+            attempts = conn.execute(
+                """INSERT INTO local_registration_limit VALUES (true,clock_timestamp(),1)
+                   ON CONFLICT (singleton) DO UPDATE SET
+                   attempts=CASE WHEN local_registration_limit.started_at < clock_timestamp()-interval '1 minute'
+                       THEN 1 ELSE least(21,local_registration_limit.attempts+1) END,
+                   started_at=CASE WHEN local_registration_limit.started_at < clock_timestamp()-interval '1 minute'
+                       THEN clock_timestamp() ELSE local_registration_limit.started_at END
+                   RETURNING attempts""",
+            ).fetchone()["attempts"]
+        if attempts > 20:
+            raise HTTPException(429, "Too many registration attempts. Try again in a minute.")
+        shared = registration_code and hmac.compare_digest(data.code.encode(), registration_code.encode())
+        with database.transaction() as conn:
+            if shared:
+                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("local-business:" + data.business_name.casefold(),))
+                if conn.execute("SELECT 1 FROM organizations WHERE lower(name)=lower(%s) AND NOT is_demo",
+                                (data.business_name,)).fetchone():
+                    raise HTTPException(409, "To join an existing business, request an employee invitation from its owner.")
+                row = conn.execute(
+                    """INSERT INTO business_activation_codes (id,digest,expires_at,intended_email)
+                       VALUES (%s,%s,%s,%s) RETURNING *""",
+                    (uuid4(), secrets.token_bytes(32), datetime.now(timezone.utc), email),
+                ).fetchone()
+            else:
+                row = checked_code(conn, data.code, identifier, email, lock=True)
+            salt = secrets.token_bytes(16)
+            create_account(conn, identifier, email, data.full_name, salt, password_hash(data.password, salt))
+            redeem_locked(conn, row, identifier, BusinessInput(name=data.business_name, category="Other"))
+        return identity.session(identifier, email, data.full_name)
 
     @router.post("/login")
     def login(data: Credentials) -> dict:
