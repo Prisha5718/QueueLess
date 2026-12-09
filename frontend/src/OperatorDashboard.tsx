@@ -6,7 +6,8 @@ import type { TokenStatus } from './simulatorApi'
 
 type Token = { id: string; number: string; service_id: string; status: TokenStatus }
 type CounterStatus = 'available' | 'paused' | 'closed' | 'reserved' | 'busy'
-type Queue = { id: string; name: string; waiting: number; accepting: boolean; can_call: boolean; upcoming: Token[] }
+type Queue = { id: string; name: string; waiting: number; accepting: boolean; can_call: boolean
+  upcoming: (Token & { created_at: string })[] }
 type Counter = {
   id: string; name: string; branch_id: string; branch_name: string; status: CounterStatus
   queues: Queue[]; token: Token | null; handled: Record<'completed' | 'no_show', number>
@@ -25,7 +26,17 @@ function CounterDesk({ counters, busy, mutate }: Workspace & { busy: boolean; mu
   const branch = branches.find(([id]) => id === branchId) ?? branches[0]
   const choices = counters.filter(c => c.branch_id === branch[0])
   const counter = choices.find(c => c.id === counterId) ?? choices[0]
+  const waiting = new Map(choices.flatMap(c => c.queues.map(queue => [queue.id, queue.waiting] as const)))
   return <>
+    <section className="staff-card staff-overview">
+      <h2>{branch[1]} overview</h2>
+      <dl className="staff-metrics">
+        <div><dt>Waiting in assigned queues</dt><dd>{Array.from(waiting.values()).reduce((sum, count) => sum + count, 0)}</dd></div>
+        <div><dt>Available assigned counters</dt><dd>{choices.filter(c => c.status === 'available').length}</dd></div>
+        <div><dt>In service at assigned counters</dt><dd>{choices.filter(c => c.status === 'busy').length}</dd></div>
+        <div><dt>Completed at assigned counters</dt><dd>{choices.reduce((sum, c) => sum + c.handled.completed, 0)}</dd></div>
+      </dl>
+    </section>
     <div className="staff-selectors">
       <label className="staff-field">Assigned branch<select value={branch[0]} onChange={event => {
         setBranch(event.target.value)
@@ -85,12 +96,19 @@ function Desk({ counter, busy, mutate }: { counter: Counter; busy: boolean; muta
         </select></label>
         <p>{queue.waiting} waiting · {queue.accepting ? 'Accepting new tokens' : 'Closed to new tokens'}</p>
         {queue.upcoming.length > 0 ? <ol className="staff-upcoming" aria-label="Next five tickets">
-          {queue.upcoming.map(item => <li key={item.id}>{item.number}</li>)}
+          {queue.upcoming.map((item, index) => <li key={item.id}>
+            <span className="queue-index" aria-label={`Queue position ${index + 1}`}>{index + 1}</span>
+            <span><strong>{item.number}</strong><small>{queue.name}</small></span>
+            <time dateTime={item.created_at}>Joined {new Date(item.created_at).toLocaleTimeString([], {
+              hour: '2-digit', minute: '2-digit',
+            })}</time><TokenBadge status="waiting" />
+          </li>)}
         </ol> : <p className="staff-empty">No customers are waiting for this service.</p>}
         <button className="button primary" disabled={busy || !queue.can_call} onClick={() => mutate(api =>
           api(path + '/call-next', 'POST', { service_id: queue.id, expected_token_id: queue.upcoming[0].id }))}>
           Call next
         </button>
+        {!queue.can_call && queue.waiting > 0 && <p>Make this counter available before calling the next token.</p>}
       </> : <p className="staff-empty">No active services are configured for this counter.</p>}
     </section>
     <section className="staff-card">
@@ -102,7 +120,7 @@ function Desk({ counter, busy, mutate }: { counter: Counter; busy: boolean; muta
 }
 
 export function OperatorDashboard() {
-  return <StaffDashboard<Workspace> role="operator">{(data, busy, mutate) =>
+  return <StaffDashboard<Workspace> role="operator" title="Live queues">{(data, busy, mutate) =>
     data.counters.length ? <CounterDesk counters={data.counters} busy={busy} mutate={mutate} /> :
       <p className="staff-card">You have no counter assignment at an active branch. Ask an organization administrator to assign a counter.</p>
   }</StaffDashboard>

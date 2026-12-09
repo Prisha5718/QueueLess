@@ -21,3 +21,7 @@ PostgreSQL uses verify-full for remote hosts. The schema migration revokes publi
 npm audit reported zero known findings. The first pip-audit run flagged PyJWT 2.12.1 and pydantic-settings 2.14.1. The settings advisory concerns a nested secret-directory source which the app does not configure. PyJWT is on the trusted authentication path, so the upgrade was prioritized regardless of individual advisory applicability. The final audit of 30 installed Python packages reported zero known findings after PyJWT 2.15.1 and pydantic-settings 2.14.2. Audits cover the consulted advisory databases and resolved local dependencies.
 
 A targeted Git history scan for private-key blocks, common credential prefixes and password-bearing database URLs found no matching paths. This scan cannot rule out unconventional credentials or secrets in systems outside the repository.
+
+## Milestone 10 additions
+
+Business activation requires authenticated email ownership and a high-entropy, single-use code. Publication and settings require current administrator membership. Owner assignment requires the original activation owner and live administrator and operator permissions. Public search projects only active, published catalog information. Self-enrollment records customer membership provenance and commits it with the token. Private and product API responses use `Cache-Control: no-store`. Local identity requires development, dedicated loopback PostgreSQL and a separate signing key. [Operational details](business-onboarding.md)

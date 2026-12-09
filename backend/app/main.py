@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Request
+from psycopg.conninfo import conninfo_to_dict
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -11,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, SecretStr, UUID4, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .auth.identity import SupabaseVerifier
+from .auth.local import LocalIdentity, local_router
 from .auth.routes import protected_router
 from .engine.models import MissingRecord
 from .prediction.model import PredictionService, load_model
@@ -34,10 +36,22 @@ class Settings(BaseSettings):
     database_url: SecretStr = SecretStr("")
     database_root_cert: str = ""
     synthetic_model_organization: UUID | None = None
+    local_business_code: SecretStr = SecretStr("")
+    local_auth_key: SecretStr = SecretStr("")
 
 
     @model_validator(mode="after")
     def validate_hosted(self):
+        local_key = self.local_auth_key.get_secret_value()
+        if self.local_business_code.get_secret_value() and not local_key:
+            raise ValueError("The local business credential requires isolated local authentication.")
+        if local_key and (
+            len(local_key.encode()) < 32 or self.environment != "development"
+            or self.storage_mode != "postgres" or self.auth_mode != "disabled"
+            or not is_loopback_dsn(self.database_url.get_secret_value())
+            or conninfo_to_dict(self.database_url.get_secret_value()).get("dbname") != "queueless_local"
+        ):
+            raise ValueError("Local sign-in requires a dedicated loopback development database and a strong key.")
         if self.environment not in HOSTED_ENVIRONMENTS:
             return self
         if self.storage_mode != "postgres" or not self.database_url.get_secret_value():
@@ -116,12 +130,20 @@ def create_app(settings: Settings | None = None, *, database_schema: str = "queu
     if (model_scope and database and is_loopback_dsn(database.dsn)
             and settings.environment in {"development", "test"}):
         predictions = PredictionService(load_model(), model_scope)
+    if database and settings.local_auth_key.get_secret_value():
+        verifier = LocalIdentity(settings.local_auth_key.get_secret_value())
+        app.include_router(local_router(database, verifier, settings.local_business_code.get_secret_value()))
     app.include_router(protected_router(database, verifier, predictions))
 
     @app.middleware("http")
     async def response_policy(request: Request, call_next):
         request_id = uuid4().hex
         request.state.request_id = request_id
+        if isinstance(verifier, LocalIdentity) and (
+            not request.client or request.client.host not in {"127.0.0.1", "::1"}
+        ):
+            return JSONResponse({"detail": "Local sign-in requires loopback."}, status_code=403,
+                                headers={"Cache-Control": "no-store"})
         try:
             response = await call_next(request)
         except Exception:
@@ -136,7 +158,9 @@ def create_app(settings: Settings | None = None, *, database_schema: str = "queu
             "X-Frame-Options": "DENY",
         })
         path = request.scope["path"].removesuffix("/")
-        if path == "/api/v1/me" or path == "/api/v1/organizations" or path.startswith("/api/v1/organizations/"):
+        if path in {"/api/v1/me", "/api/v1/organizations", "/api/v1/businesses"} or path.startswith(
+            ("/api/v1/organizations/", "/api/v1/businesses/", "/api/v1/local/")
+        ):
             response.headers["Cache-Control"] = "no-store"
         return response
 

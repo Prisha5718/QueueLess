@@ -147,7 +147,7 @@ def test_migration_preserves_milestone_three_tokens(database, monkeypatch, tmp_p
                                    status, created_at) VALUES (%s, 'QLS-001', 1, %s, %s, %s, %s, 'waiting', now())""",
             (token, uuid4(), salon, catalog_id("salon/main"), catalog_id("salon/walk-in")),
         )
-    assert migrations.migrate(database) == 3
+    assert migrations.migrate(database) == 6
     with database.transaction() as conn:
         assert conn.execute("SELECT status FROM tokens WHERE id = %s", (token,)).fetchone()["status"] == "waiting"
         assert conn.execute("SELECT is_demo FROM organizations WHERE id = %s", (salon,)).fetchone()["is_demo"]

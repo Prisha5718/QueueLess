@@ -55,7 +55,8 @@ def test_operator_scope_fifo_concurrency_and_lifecycle(staff, database):
     desk, = snapshot.json()["counters"]
     upcoming = desk["queues"][0]["upcoming"]
     assert [token["id"] for token in upcoming] == [first, second]
-    assert all(set(token) == {"id", "number", "service_id", "status"} for token in upcoming)
+    assert all(set(token) == {"id", "number", "service_id", "status", "created_at"} for token in upcoming)
+    assert upcoming[0]["created_at"] <= upcoming[1]["created_at"]
     assert client.get(f"{route}/customer", headers=operator).status_code == 200
     payload = {"service_id": str(catalog.main.service), "expected_token_id": first}
 

@@ -18,6 +18,7 @@ def unauthenticated() -> HTTPException:
 class Identity:
     id: UUID
     expires_at: int | None = None
+    email: str | None = None
 
 
 def is_publishable(key: str) -> bool:
@@ -79,7 +80,7 @@ class SupabaseVerifier:
         except (jwt.PyJWTError, ValueError, TypeError, OverflowError, AttributeError):
             raise unauthenticated() from None
 
-    def _verify_at_provider(self, token: str, subject: str) -> None:
+    def _verify_at_provider(self, token: str, subject: str) -> dict:
         try:
             response = httpx.get(self.issuer + "/user", headers={
                 "Authorization": f"Bearer {token}", "apikey": self.publishable_key,
@@ -90,6 +91,18 @@ class SupabaseVerifier:
             raise unauthenticated()
         if response.status_code != 200:
             raise StorageUnavailable("Identity verification is temporarily unavailable.")
-        account = response.json()
+        try:
+            account = response.json()
+        except ValueError:
+            raise StorageUnavailable("Identity verification is temporarily unavailable.") from None
         if not isinstance(account, dict) or account.get("id") != subject or not account.get("email_confirmed_at"):
             raise unauthenticated()
+        return account
+
+    def verified_email(self, token: str, subject: UUID) -> str:
+        if not is_publishable(self.publishable_key):
+            raise StorageUnavailable("Business activation requires a publishable Auth key.")
+        email = self._verify_at_provider(token, str(subject)).get("email")
+        if not isinstance(email, str) or not email:
+            raise unauthenticated()
+        return email

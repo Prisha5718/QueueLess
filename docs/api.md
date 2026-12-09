@@ -109,3 +109,15 @@ The customer dashboard preserves the current estimate fields. `prediction_method
 `GET /api/v1/live` checks process liveness without database access. `GET /api/v1/health` checks the configured database and current migration ledger in hosted mode. Hosted staging and production disable the OpenAPI and interactive documentation routes. Use the development OpenAPI view for parameter and payload schemas.
 
 Private requests use an Authorization Bearer header. For example, with an already configured local API and a fictional organization identifier, request `GET /api/v1/organizations/00000000-0000-4000-8000-000000000001/customer` using your own session in the browser. Typical failures include 401 for missing or rejected authentication, 403 for insufficient role or assignment, 404 for unavailable resources, 409 for conflicting queue actions, 422 for invalid input, 429 for SSE admission, and 503 for unavailable storage or authentication infrastructure. The generated `X-Request-ID` is safe to reference in operational troubleshooting.
+
+## Business product routes
+
+- `GET /api/v1/businesses` lists published active organizations. Optional filters are `q`, `location`, `category`, `open_only` and `offset`. A response contains up to 20 rows and a `more` flag.
+- `GET /api/v1/businesses/{id}` returns the public catalog, with active branches and services, their public descriptions and aggregate waiting counts.
+- `POST /api/v1/businesses/activation/check` verifies authenticated, email-bound code eligibility without consuming the code. It shares the redemption rate limit.
+- `POST /api/v1/businesses/activation` redeems an activation code against a verified identity and creates a draft business.
+- `POST /api/v1/businesses/{id}/services/{service_id}/enroll` joins a published service using an authenticated identity. The membership and token commit together.
+- Under `/api/v1/organizations/{id}`, `GET/PUT /publication` and `PUT /business-profile` require current organization administrator membership. `PUT /owner-assignment` additionally requires the activation owner and an operator membership.
+- `POST /api/v1/local/register` and `POST /api/v1/local/login` exist only with explicit loopback development configuration.
+
+[Activation and enrollment rules](business-onboarding.md)

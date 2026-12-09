@@ -38,3 +38,7 @@ Private workspaces pair REST snapshots with a small authenticated SSE stream. Po
 The administrator report aggregates a consistent arrival cohort in PostgreSQL and leaves the queue writer lock free. The prediction layer uses the same prediction-time state for the prospective estimate and the committed join observation. Synthetic artifacts consist of validated numbers and metadata, and local opt-in is limited to an explicitly configured fictional organization. Read-only analytics uses manual refresh with the existing live workspace alongside it. See [analytics](analytics.md) and [prediction](ml-prediction.md).
 
 For the full system, database ER, lifecycle, Auth, SSE and proposed deployment diagrams, see [Architecture diagrams](architecture-diagrams.md). The [release probe](performance.md) verifies two local processes sharing PostgreSQL.
+
+## Customer discovery and business activation
+
+The public catalog projects published organization profiles and active branches and services directly from PostgreSQL. An authenticated public join takes the organization lock and validates publication before granting a customer membership and calling the existing token issuance path. Staff operations still use current membership and counter assignment. Business activation uses a separate row lock on a one-time code and creates a private draft organization in the same transaction. [Product flow and data boundaries](business-onboarding.md)

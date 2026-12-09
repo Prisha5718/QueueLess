@@ -47,3 +47,9 @@ Set `QLS_DATABASE_URL` in the backend process and set `QLS_STORAGE_MODE=postgres
 Keep the `queueless` schema out of Supabase Data API exposed schemas. Migration revokes schema privileges from `PUBLIC` and the Supabase API roles when present. Migration 0002 adds user profiles, organization memberships and operator assignments. FastAPI enforces organization roles in the same transaction as queue updates. There is no production tenant RLS for the privileged database connection. See [authentication and organization access](authentication.md). The development backend connects directly and the demo handles are anonymous. Use fictional data. Public deployment and a separately provisioned least-privilege runtime role require a later security review.
 
 See [Windows verification](windows-postgres.md) for setup, the live test gate, and cleanup.
+
+Migration `0005_business_activation.sql` adds draft and published business profiles, hashed activation records, activation throttling, public-enrollment provenance and local account hashes. It reuses the existing organizations, catalogs and membership tables. Existing organizations have no discovery listing by default. See [business onboarding](business-onboarding.md).
+
+Migration `0006_local_account_name.sql` adds an optional display name to local development accounts with an empty default for existing accounts. It does not change hosted identity data or queue records. The existing Windows launcher applies it to the isolated development database on startup.
+
+Migration `0007_employee_registration.sql` adds organization-scoped invitations, a single-row local registration throttle and private operator identity attribution to queue events. The existing organization, account and membership relations remain the source of truth.

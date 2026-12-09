@@ -1,6 +1,9 @@
+import { request } from './api'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Building2, BarChart3, UsersRound } from 'lucide-react'
+import { UsersRound } from 'lucide-react'
 import { Analytics } from './Analytics'
+import { Link } from 'react-router-dom'
+import { BusinessFields, readBusiness, useProductData } from './Business'
 import { StaffDashboard, type StaffRequest } from './StaffDashboard'
 
 type Branch = { id: string; name: string; location: string; active: boolean }
@@ -13,7 +16,6 @@ type Workspace = {
   tokens: Record<string, number>; operating_counters: number; available_counters: number; members: Member[]
 }
 type Mutate = (action: (api: StaffRequest) => Promise<unknown>) => void
-const statuses = ['waiting', 'called', 'in_service', 'completed', 'cancelled', 'no_show']
 const names: Record<string, string> = { in_service: 'In service', no_show: 'No-show', organization_admin: 'Administrator' }
 const label = (value: string) => names[value] ?? value[0].toUpperCase() + value.slice(1)
 const uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
@@ -32,7 +34,7 @@ function Editor<T extends { id: string; name: string }>({ entity, entries, child
 }) {
   const [selection, setSelection] = useState('')
   const entry = entries.find(item => item.id === selection)
-  return <section className="staff-card">
+  return <section id={entity} className="staff-card">
     <h2>{label(entity)} management</h2>
     <label className="staff-field">{label(entity)} to edit<select value={entry?.id ?? ''} onChange={event => setSelection(event.target.value)}>
       <option value="">Create {entity}</option>
@@ -77,7 +79,8 @@ function BranchField({ branches, id, setId, fixed }: {
 }
 
 function ServiceForm({ service, data, busy, mutate }: { service?: Service; data: Workspace; busy: boolean; mutate: Mutate }) {
-  const [branch, setBranch] = useState(service?.branch_id ?? data.branches[0]?.id ?? '')
+  const [branchId, setBranch] = useState(service?.branch_id ?? '')
+  const branch = data.branches.find(item => item.id === branchId)?.id ?? data.branches[0]?.id ?? ''
   if (!data.branches.length) return <p>Create a branch before adding a service.</p>
   return <CatalogForm entity="service" entry={service} busy={busy} mutate={mutate}
     serialize={form => ({ branch_id: branch, prefix: field(form, 'prefix'), minutes: Number(form.get('minutes')),
@@ -94,9 +97,12 @@ function ServiceForm({ service, data, busy, mutate }: { service?: Service; data:
 }
 
 function CounterForm({ counter, data, busy, mutate }: { counter?: Counter; data: Workspace; busy: boolean; mutate: Mutate }) {
-  const [branch, setBranch] = useState(counter?.branch_id ?? data.branches[0]?.id ?? '')
+  const [branchId, setBranch] = useState(counter?.branch_id ?? '')
+  const branch = data.branches.find(item => item.id === branchId)?.id ?? data.branches[0]?.id ?? ''
   if (!data.branches.length) return <p>Create a branch before adding a counter.</p>
-  return <CatalogForm entity="counter" entry={counter} busy={busy} mutate={mutate}
+  return <>{counter && <p className="counter-context">
+    <strong>{label(counter.status)}</strong> · {data.assignments.filter(item => item.counter_id === counter.id).length} assigned
+  </p>}<CatalogForm entity="counter" entry={counter} busy={busy} mutate={mutate}
     serialize={form => ({ branch_id: branch, service_ids: form.getAll('eligible') })}
     fields={<>
       <BranchField branches={data.branches} id={branch} setId={setBranch} fixed={Boolean(counter)} />
@@ -106,13 +112,13 @@ function CounterForm({ counter, data, busy, mutate }: { counter?: Counter; data:
             defaultChecked={counter?.service_ids.includes(service.id)} />{service.name}</label>)}
         {!data.services.some(service => service.branch_id === branch) && <p>No services in this branch.</p>}
       </fieldset>
-    </>} />
+    </>} /></>
 }
 
 function Members({ data, busy, profileId, mutate }: { data: Workspace; busy: boolean; profileId: string; mutate: Mutate }) {
   const change = (user: string, role: string, enabled: boolean) => mutate(api =>
     api('/members/' + user, 'PUT', { role, enabled }))
-  return <section className="staff-card">
+  return <section id="staff" className="staff-card">
     <div className="staff-heading"><UsersRound size={20} aria-hidden="true" /><h2>Organization members</h2></div>
     <p>Ask the person to sign in to QueueLess and share their profile UUID from their account page.</p>
     <form onSubmit={event => submit(event, form => change(field(form, 'profile'), field(form, 'role'), true))}>
@@ -174,52 +180,112 @@ function Assignments({ data, busy, profileId, mutate }: { data: Workspace; busy:
   </section>
 }
 
-function AdminSpace({ data, busy, mutate, profileId }: { data: Workspace; busy: boolean; mutate: Mutate; profileId: string }) {
-  return <>
-    <section className="staff-card staff-overview">
-      <div className="staff-heading"><BarChart3 size={21} aria-hidden="true" /><h2>{data.name} overview</h2></div>
-      <dl className="staff-metrics">
-        {statuses.map(status => <div key={status}><dt>{label(status)}{['completed', 'cancelled', 'no_show'].includes(status) ? ' total' : ' now'}</dt>
-          <dd>{data.tokens[status]}</dd></div>)}
-        <div><dt>Operating counters</dt><dd>{data.operating_counters}</dd></div>
-        <div><dt>Available counters</dt><dd>{data.available_counters}</dd></div>
-      </dl>
-      <h3><Building2 size={17} aria-hidden="true" /> Branch and service queues</h3>
-      {data.branches.length ? <ul className="staff-records">{data.branches.map(branch => <li key={branch.id}>
-        <strong>{branch.name}</strong><span>{branch.active ? 'Active' : 'Inactive'}</span>
-        {data.services.filter(service => service.branch_id === branch.id).map(service => <span key={service.id}>
-          {service.name} · {service.waiting} waiting · {branch.active && service.active && service.accepting ? 'Open' : 'Closed'}
-        </span>)}
-      </li>)}</ul> : <p>Create a branch to start configuring queues.</p>}
-    </section>
-    <div className="staff-grid">
-      <BranchEditor data={data} busy={busy} mutate={mutate} />
-      <Editor entity="service" entries={data.services}>{service =>
-        <ServiceForm service={service} data={data} busy={busy} mutate={mutate} />
-      }</Editor>
-      <Editor entity="counter" entries={data.counters}>{counter =>
-        <CounterForm counter={counter} data={data} busy={busy} mutate={mutate} />
-      }</Editor>
-      <Members data={data} busy={busy} mutate={mutate} profileId={profileId} />
-      <Assignments data={data} busy={busy} mutate={mutate} profileId={profileId} />
+function InviteEmployee({ organization, token }: { organization: string; token: string }) {
+  const [busy, setBusy] = useState(false)
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  async function invite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const email = String(new FormData(event.currentTarget).get('email')).trim()
+    setBusy(true)
+    setError('')
+    setCode('')
+    try {
+      const result = await request<{ code: string }>('/organizations/' + organization + '/employee-invitations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ email }),
+      })
+      setCode(result.code)
+    } catch (failure) {
+      setError((failure as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <section className="staff-card">
+    <h2>Invite an employee</h2>
+    <p>Share the one-time code privately. The employee enters it with this business name and their own email and password.</p>
+    <form onSubmit={event => void invite(event)} className="staff-form">
+      <label className="staff-field">Employee email<input type="email" name="email" maxLength={254} required /></label>
+      <button className="button primary" disabled={busy}>Create employee invitation</button>
+    </form>
+    {error && <p role="alert">{error}</p>}
+    {code && <label className="staff-field">One-time invitation<input readOnly value={code} onFocus={event => event.target.select()} />
+      <small>Expires in 24 hours. Assign a counter after the employee registers.</small></label>}
+  </section>
+}
+
+const titles = { settings: 'Business settings', catalog: 'Services and counters', staff: 'Staff', analytics: 'Analytics' }
+type AdminProps = { data: Workspace; busy: boolean; mutate: Mutate; profileId: string }
+
+export function AdminDashboard({ view }: { view: keyof typeof titles }) {
+  return <StaffDashboard<Workspace> role="organization_admin" title={titles[view]}>{(data, busy, mutate, profileId, scope) => {
+    const props = { data, busy, mutate, profileId }
+    if (view === 'analytics') return <Analytics {...scope} />
+    if (view === 'settings') return <PublicationPanel key={scope.organization + scope.token} {...scope} {...props} />
+    if (view === 'staff') return <div className="staff-grid"><InviteEmployee key={scope.organization + scope.token} {...scope} /><Members {...props} /><Assignments {...props} /></div>
+    return <div className="staff-grid catalog-grid">
+      <BranchEditor {...props} />
+      <Editor entity="service" entries={data.services}>{service => <ServiceForm service={service} {...props} />}</Editor>
+      <Editor entity="counter" entries={data.counters}>{counter => <CounterForm counter={counter} {...props} />}</Editor>
     </div>
-  </>
+  }}</StaffDashboard>
 }
 
-export function AdminDashboard() {
-  return <StaffDashboard<Workspace> role="organization_admin">{(data, busy, mutate, profileId, scope) =>
-    <AdminViews {...scope} data={data} busy={busy} mutate={mutate} profileId={profileId} />
-  }</StaffDashboard>
+type Publication = {
+  name: string; category: string; description: string
+  published: boolean; enrollment_open: boolean; can_assign_self: boolean
 }
 
-function AdminViews({ organization, token, ...props }: Parameters<typeof AdminSpace>[0] & {
+function PublicationPanel({ token, organization, data, busy, mutate, profileId }: AdminProps & {
   organization: string; token: string
 }) {
-  const [showAnalytics, setShowAnalytics] = useState(false)
-  return <>
-    <button className="button outline analytics-switch" type="button" aria-expanded={showAnalytics}
-      onClick={() => setShowAnalytics(value => !value)}>{showAnalytics ? 'Hide analytics' : 'Open analytics'}</button>
-    {showAnalytics && <Analytics organization={organization} token={token} />}
-    <AdminSpace {...props} />
-  </>
+  const { data: profile, error, retry } = useProductData<Publication>('/organizations/' + organization + '/publication', token)
+  const [counterId, setCounterId] = useState('')
+  const eligible = data.counters.filter(c => data.branches.some(b => b.id === c.branch_id && b.active) && c.service_ids.length)
+  const counter = eligible.find(item => item.id === counterId) ?? eligible[0]
+  const assigned = counter && data.assignments.some(item => item.user_id === profileId && item.counter_id === counter.id)
+  if (!profile) return <section id="publication" className="staff-card">
+    <h2>Publication</h2>
+    {error ? <><p>{error}</p><Link className="text-link" to="/business/setup">Activate a new business</Link></> : <p role="status">Loading business settings…</p>}
+  </section>
+  const configured = eligible.some(c => c.service_ids.some(id => data.services.some(s => s.id === id && s.active && s.accepting)))
+  return <section id="publication" className="staff-card">
+    <h2>Publication</h2>
+    <ol className="setup-steps" aria-label="Publication checklist">
+      <li className="done">Business</li><li className={data.branches.some(b => b.active) ? 'done' : ''}><a href={'/business/catalog?organization=' + organization + '#branch'}>Branch</a></li>
+      <li className={data.services.some(s => s.active && s.accepting) ? 'done' : ''}><a href={'/business/catalog?organization=' + organization + '#service'}>Services</a></li>
+      <li className={configured ? 'done' : ''}><a href={'/business/catalog?organization=' + organization + '#counter'}>Counters</a></li>
+      <li className={profile.published ? 'done' : ''}>Published</li>
+    </ol>
+    <details><summary>Edit business information</summary>
+      <form className="product-form" onSubmit={event => submit(event, form => mutate(async api => {
+        await api('/business-profile', 'PUT', readBusiness(form))
+        retry()
+      }))}>
+        <BusinessFields {...profile} /><button className="button outline" disabled={busy}>Save business information</button>
+      </form>
+    </details>
+    {profile.can_assign_self && counter && <form onSubmit={event => submit(event, () => mutate(api =>
+      api('/owner-assignment', 'PUT', { branch_id: counter.branch_id, counter_id: counter.id, enabled: !assigned })))}>
+      <label className="staff-field">Your counter<select value={counter.id} onChange={event => setCounterId(event.target.value)}>
+        {eligible.map(item => <option key={item.id} value={item.id}>{data.branches.find(b => b.id === item.branch_id)?.name} · {item.name}</option>)}
+      </select></label>
+      <button className="button outline" disabled={busy}>{assigned ? 'Remove my assignment' : 'Assign myself to this counter'}</button>
+    </form>}
+    <p>{profile.published ? 'Listed in business discovery.' : 'Draft. Visible only inside your organization.'}</p>
+    {profile.published && <Link className="text-link" to={'/customer/businesses/' + organization}>View public listing</Link>}
+    {!configured && !profile.published ? <p>Add an active branch, an accepting service and an eligible counter before publishing.</p> :
+      <form key={String(profile.published) + String(profile.enrollment_open)} onSubmit={event => submit(event, form => mutate(async api => {
+        await api('/publication', 'PUT', { published: form.has('published'), enrollment_open: form.has('enrollment') })
+        retry()
+      }))}>
+        <fieldset disabled={busy} className="staff-form">
+          <label className="product-check"><input name="published" type="checkbox" defaultChecked={profile.published} /> List business publicly</label>
+          <label className="product-check"><input name="enrollment" type="checkbox" defaultChecked={profile.enrollment_open} /> Accept public queue enrollment</label>
+          <button className="button primary">Save publication settings</button>
+        </fieldset>
+      </form>}
+  </section>
 }
